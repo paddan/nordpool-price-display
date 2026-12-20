@@ -1,8 +1,6 @@
 #pragma once
-
 #include "app_types.h"
 
-bool priceCacheSave(const PriceState &state);
-bool priceCacheLoadIfCurrent(const char *expectedSource, PriceState &out);
-bool priceCacheLoadIfAvailable(const char *expectedSource, PriceState &out);
+bool priceCacheSave(const MarketKey &market, const PriceState &state);
+bool priceCacheLoad(const MarketKey &market, PriceState &state);
 bool priceCacheClear();

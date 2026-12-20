@@ -6,7 +6,7 @@ This project runs on a FireBeetle ESP32 and shows:
 - Current price as large text (`#.## SEK/NOK/EUR/...`) with color based on price level.
 - Price bars for today + tomorrow at 15/30/60-minute resolution.
 - Current interval with a white downward arrow marker.
-- A red error banner if the last Nord Pool fetch failed but old prices are still displayed.
+- A red status banner on connection or fetch failure. The current price and marker disappear when the clock or price interval is unavailable.
 
 ## Hardware
 
@@ -32,18 +32,20 @@ Wiring is documented in `WIRING.md`.
 
 ## Configuration
 
-On boot, the device opens a WiFiManager portal (`ElMeter-<chipid>` / `192.168.4.1`) to configure:
+The device tries saved Wi-Fi credentials first. If that fails, it opens a WiFiManager portal for 120 seconds. Join `ElMeter-<chipid>` using the random 12-character password shown on the display. Visit `http://192.168.4.1`, set the options, then save. A new password is generated on each boot.
 
 | Field | Description | Default |
 |-------|-------------|---------|
-| Nord Pool API URL | Full API endpoint URL | `https://dataportal-api.nordpoolgroup.com/api/DayAheadPriceIndices` |
+| Nord Pool API URL | HTTPS endpoint without credentials, query or fragment | `https://dataportal-api.nordpoolgroup.com/api/DayAheadPriceIndices` |
 | Nord Pool area | Dropdown: `SE1`–`SE4`, `NO1`–`NO5`, `DK1`–`DK2`, `FI`, `EE`, `LV`, `LT`, `SYS` | `SE3` |
 | Currency | Dropdown: `SEK`, `EUR`, `NOK`, `DKK` | `SEK` |
 | Resolution (minutes) | Dropdown: `15`, `30`, `60` | `60` |
 | VAT (%) | VAT rate | `25` |
 | Total fixed cost / kWh (cents) | Fixed cost in minor currency units per kWh | `0` |
 
-All settings are persisted in NVS and reused on future boots.
+Settings are stored in NVS. Invalid endpoint settings fall back to the default. The HTTPS client verifies the host using the GTS R4/R1 and ISRG X1/X2 roots in `include/trusted_roots.h`. A custom endpoint must use a supported certificate chain and the same JSON schema. Update the trust anchors if the provider changes its CA.
+
+**Upgrade note** — This version uses price cache v3 and history v4. It ignores earlier formats because they lack the market identity or unambiguous UTC timestamps. The first boot after upgrading needs Wi-Fi and a synchronized clock to repopulate prices. Saved Wi-Fi and price settings are retained.
 
 Reset button:
 
@@ -53,6 +55,8 @@ Reset button:
 - Clock resync interval can be tuned with `CONFIG_CLOCK_RESYNC_INTERVAL_SEC` (default `21600`) and retry delay with `CONFIG_CLOCK_RESYNC_RETRY_SEC` (default `600`).
 
 ## Build And Upload
+
+Use PlatformIO Core 6.2.0. Both display environments pin `espressif32@7.1.3`, TFT_eSPI 2.5.43, ArduinoJson 7.4.3 and the tested OpenFontRender and WiFiManager revisions. Check both environments before updating. The parallel TFT driver fails to compile against espressif32 9.0.0 because it calls `gpio_input_get()`.
 
 ```bash
 # 4.0" ILI9488 SPI (default)
@@ -67,34 +71,38 @@ platformio run -e ili9341_parallel -t upload
 platformio device monitor -b 115200
 ```
 
+## Tests
+
+Run `pio test -e native` with a C++17 compiler on macOS or Linux. The Unity suite exercises the same time, scheduling, price, JSON, cache and history code used by the firmware. GitHub Actions runs the suite and builds both display variants on pushes and pull requests.
+
+For local formatting, run `clang-format -i src/*.cpp include/[a-z]*.h test/test_prices/*.cpp` from the repository root. This excludes the generated font.
+
 ## Runtime Behavior
 
-- Connects to Wi-Fi at boot using saved credentials.
-- If Wi-Fi is unavailable, starts a WiFiManager AP/config portal to configure Wi-Fi and settings.
-- While the portal is active, the TFT shows setup instructions.
-- Syncs time via NTP using timezone mapped from selected Nord Pool area (`SE/NO/DK/SYS → CET/CEST`, `FI/EE/LV/LT → EET/EEST`).
-- Fetches Nord Pool price data at startup.
-- Refreshes current interval state from local clock every minute.
-- Fetches full price data again daily at 13:00 local time.
-- On fetch failure, retries with exponential backoff: 30 s → 60 s → ... → 30 min.
-- If old prices are still shown after a failed fetch, a red "Failed to contact Nordpool!" banner is displayed.
-- Hardware watchdog (60 s) reboots the device if the main loop stalls.
-- Applies configurable price formula in minor currency units, then converts to currency:
-  `((energy * 100) * (1 + VAT / 100) + fixed_cost_minor) / 100`.
-- Cache stores raw energy prices and recalculates with current VAT/fixed settings before display.
-- Moving-average history stores raw energy prices and applies current VAT/fixed settings when calculating displayed levels.
-- Nord Pool level mapping uses ratio-based bands against a 72-hour moving average persisted in SPIFFS (`/nordpool_ma.bin`).
+- Wi-Fi reconnects in the background. The device uses the configured timezone even offline. It requests NTP updates every six hours and retries after ten minutes if the clock is unset.
+- A compatible cache covering the current interval can skip the initial fetch. A change of resolution triggers a refresh. The old resolution remains usable until replacement data arrives.
+- Interval timestamps are UTC. The chart and clock use CET/CEST for SE, NO, DK and SYS or EET/EEST for FI, EE, LV and LT. Nord Pool delivery days start at midnight CET/CEST in every area.
+- The device accepts complete delivery days with matching currency, area, resolution, numeric prices and consecutive start/end timestamps. A 15-minute day has 92, 96 or 100 intervals depending on daylight saving time.
+- The display checks the active interval every minute. Without a matching interval it shows “No current price” and omits the pointer. The device requests a refresh when coverage runs out.
+- Publication checks start at 13:00 local time. If tomorrow is missing or incomplete, the device keeps any valid prices and checks again every ten minutes. Fetch errors independently trigger retries after 30 seconds, doubling up to 30 minutes. Reconnecting triggers an immediate refresh.
+- The task watchdog has a 60-second timeout. Each of the two daily HTTP requests starts with a watchdog reset.
+- Displayed prices use `raw_per_kWh * (1 + VAT / 100) + fixed_minor_per_kWh / 100`. The MessagePack cache in `/price_cache.msgpack` stores the first UTC instant, resolution and raw prices without decimal rounding. Only changed series are written. Changing VAT or fixed costs recalculates prices without invalidating the cache.
+- Price levels compare against up to 72 hours of consecutive raw samples including published future prices. A nonpositive or near-zero adjusted mean uses a chart-relative gradient. The history resets on a gap or change in market or resolution.
+- The cache and moving average are scoped to the endpoint, area and currency. Reset clears both stores along with the saved settings.
 
 ## Project Structure
 
-- `src/main.cpp`: app flow and scheduling
-- `src/display_ui.cpp`: TFT rendering
-- `src/nordpool_client.cpp`: Nord Pool API client
-- `src/price_cache.cpp`: SPIFFS cache for price points
-- `src/wifi_utils.cpp`: Wi-Fi manager portal + runtime settings storage
-- `src/time_utils.cpp`: time/date helpers
-- `src/logging_utils.cpp`: serial logging
-- `include/*.h`: shared types and interfaces
+| Files under `src/` | Responsibility |
+|---|---|
+| `main.cpp`, `scheduling_utils.cpp` | Device lifecycle, publication checks and error retries |
+| `display_ui.cpp` | TFT rendering and portal instructions |
+| `nordpool_client.cpp`, `price_data.cpp` | HTTPS, JSON validation and cache format |
+| `price_calculator.cpp`, `price_history.cpp` | Price formula, level bands and rolling history |
+| `price_state_utils.cpp`, `time_utils.cpp` | Interval lookup, coverage and local calendar boundaries |
+| `price_cache.cpp`, `nordpool_ma_store.cpp`, `storage_utils.cpp` | Shared SPIFFS mount, price cache and binary history |
+| `wifi_utils.cpp`, `logging_utils.cpp` | WiFiManager portal, NVS settings, reconnects and serial logging |
+
+Shared types and interfaces live in `include/`. The native test suite lives in `test/test_prices/`.
 
 ## Notes
 

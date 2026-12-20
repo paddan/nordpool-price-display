@@ -1,29 +1,31 @@
 #pragma once
 
-#include <Arduino.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <time.h>
 
 constexpr size_t kMaxPoints = 240;
+constexpr size_t kApiUrlMaxLen = 127;
+
+struct MarketKey {
+  char apiUrl[kApiUrlMaxLen + 1] = {};
+  char area[9] = {};
+  char currency[9] = {};
+};
+
+enum class PriceLevel : uint8_t { VeryCheap, Cheap, Normal, Expensive, VeryExpensive, Unknown };
 
 struct PricePoint {
-  String startsAt;
-  String level;
-  float price = 0.0f;
-  float rawPricePerKwh = 0.0f;
-  bool hasRawPrice = false;
+  time_t startsAt = 0;
+  float rawPricePerKwh = 0;
+  float price = 0;
+  PriceLevel level = PriceLevel::Unknown;
 };
 
 struct PriceState {
-  bool ok = false;
-  String error;
-  String source = "UNKNOWN";
-  bool hasRunningAverage = false;
-  float runningAverage = 0.0f;
-  String currency = "SEK";
   uint16_t resolutionMinutes = 60;
-  String currentStartsAt;
-  String currentLevel = "UNKNOWN";
-  float currentPrice = 0.0f;
   int currentIndex = -1;
+  float runningAverage = 0;
   size_t count = 0;
   PricePoint points[kMaxPoints];
 };

@@ -1,43 +1,44 @@
 #include "price_state_utils.h"
-
-#include <math.h>
+#include "time_utils.h"
+#include <string.h>
 
 namespace {
-bool isSamePoint(const PricePoint &lhs, const PricePoint &rhs) {
-  return lhs.startsAt == rhs.startsAt && lhs.level == rhs.level && fabsf(lhs.price - rhs.price) < 0.0005f;
+time_t coverageEnd(const PriceState &state) {
+  return state.count ? state.points[state.count - 1].startsAt + state.resolutionMinutes * 60 : 0;
+}
+} // namespace
+
+bool sameMarket(const MarketKey &a, const MarketKey &b) {
+  return !strncmp(a.apiUrl, b.apiUrl, sizeof(a.apiUrl)) && !strncmp(a.area, b.area, sizeof(a.area)) &&
+         !strncmp(a.currency, b.currency, sizeof(a.currency));
 }
 
-size_t dayCount(const PriceState &state) {
-  if (!state.ok || state.count == 0) return 0;
-
-  size_t uniqueDays = 0;
-  String lastDay = "";
-  for (size_t i = 0; i < state.count; ++i) {
-    if (state.points[i].startsAt.length() < 10) continue;
-    const String day = state.points[i].startsAt.substring(0, 10);
-    if (day != lastDay) {
-      lastDay = day;
-      ++uniqueDays;
-    }
-  }
-  return uniqueDays;
+int findPricePointIndex(const PriceState &state, time_t now) {
+  if (!state.count || !validResolution(state.resolutionMinutes) || now < kValidEpochMin ||
+      now < state.points[0].startsAt || now >= coverageEnd(state))
+    return -1;
+  // Both cache and network readers validate that intervals are consecutive.
+  const size_t index = (now - state.points[0].startsAt) / (state.resolutionMinutes * 60);
+  return index < state.count ? static_cast<int>(index) : -1;
 }
-}  // namespace
+
+bool coversInterval(const PriceState &state, time_t start, time_t end) {
+  return start < end && state.count && state.points[0].startsAt <= start && coverageEnd(state) >= end;
+}
+
+bool wouldReduceCoverage(const PriceState &fetched, const PriceState &current, time_t now) {
+  if (findPricePointIndex(fetched, now) < 0)
+    return true;
+  return findPricePointIndex(current, now) >= 0 && coverageEnd(fetched) < coverageEnd(current);
+}
 
 bool hasNewPriceInfo(const PriceState &fetched, const PriceState &current) {
-  if (!fetched.ok || fetched.count == 0) return false;
-  if (!current.ok || current.count == 0) return true;
-  if (fetched.count != current.count) return true;
-
+  if (fetched.count != current.count || fetched.resolutionMinutes != current.resolutionMinutes)
+    return true;
   for (size_t i = 0; i < fetched.count; ++i) {
-    if (!isSamePoint(fetched.points[i], current.points[i])) return true;
+    if (fetched.points[i].startsAt != current.points[i].startsAt ||
+        fetched.points[i].rawPricePerKwh != current.points[i].rawPricePerKwh)
+      return true;
   }
   return false;
 }
-
-bool wouldReduceCoverage(const PriceState &fetched, const PriceState &current) {
-  if (!fetched.ok || !current.ok || current.count == 0) return false;
-  if (fetched.count < current.count) return true;
-  return dayCount(fetched) < dayCount(current);
-}
-

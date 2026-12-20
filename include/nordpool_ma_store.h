@@ -1,28 +1,22 @@
 #pragma once
-
-#include <Arduino.h>
-#include <stdint.h>
+#include "app_types.h"
 
 constexpr uint16_t kMovingAverageWindowHours = 72;
-constexpr uint16_t kMaxMovingAverageWindowSamples = kMovingAverageWindowHours * 4;  // 15-minute resolution
-constexpr uint32_t kMovingAverageStoreMagic = 0x4E504D41;  // "NPMA"
-constexpr uint16_t kMovingAverageStoreVersion = 3;
-
+constexpr uint16_t kMaxMovingAverageWindowSamples = kMovingAverageWindowHours * 4;
+constexpr uint32_t kMovingAverageStoreMagic = 0x4E504D41;
+constexpr uint16_t kMovingAverageStoreVersion = 4;
 struct MovingAverageStore {
   uint32_t magic = kMovingAverageStoreMagic;
   uint16_t version = kMovingAverageStoreVersion;
-  uint16_t resolutionMinutes = 60;
-  uint16_t windowSamples = kMovingAverageWindowHours;
+  MarketKey market;
+  uint16_t resolutionMinutes = 0;
   uint16_t count = 0;
-  uint16_t head = 0;  // next write index
-  char lastSlotKey[20] = {0};  // YYYY-MM-DDTHH or YYYY-MM-DDTHH:MM
-  // Raw market prices in major currency units per kWh.
-  float values[kMaxMovingAverageWindowSamples] = {0.0f};
+  uint16_t head = 0;
+  time_t lastSlot = 0;
+  float values[kMaxMovingAverageWindowSamples] = {};
 };
 
-void resetMovingAverageStore(MovingAverageStore &store);
-bool loadMovingAverageStore(MovingAverageStore &store);
-bool saveMovingAverageStore(const MovingAverageStore &store);
-bool clearMovingAverageStore();
-void addMovingAverageSample(MovingAverageStore &store, float value);
+bool updateHistory(MovingAverageStore &store, const MarketKey &market, const PriceState &state);
 float movingAverageValue(const MovingAverageStore &store);
+float updateMovingAverage(const MarketKey &market, const PriceState &state);
+bool clearMovingAverageStore();

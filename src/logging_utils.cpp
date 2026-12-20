@@ -6,7 +6,8 @@
 constexpr bool kDebugLogEnabled = true;
 
 void logf(const char *fmt, ...) {
-  if (!kDebugLogEnabled) return;
+  if (!kDebugLogEnabled)
+    return;
   char message[256];
   va_list args;
   va_start(args, fmt);

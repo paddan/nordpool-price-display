@@ -22,22 +22,19 @@ pio run -e ili9341_parallel -t upload
 pio device monitor -b 115200
 ```
 
-There is no host test suite — the `test/` directory only contains a stub README. All `TFT_eSPI` pin and driver defines live in `platformio.ini` `build_flags`, not in a `User_Setup.h`. Adding/changing pins must be done there per environment.
+Run `pio test -e native` for the host Unity suite and build both display targets after changes. All `TFT_eSPI` pin and driver defines live in `platformio.ini` `build_flags`, not in a `User_Setup.h`. Adding/changing pins must be done there per environment.
 
 ## Architecture
 
-The firmware is structured around a single global `PriceState` (`include/app_types.h`) that flows through fetch → cache → render. `src/main.cpp` orchestrates; the rest are leaf modules behind headers in `include/`.
+The firmware keeps an active `PriceState` and a shared scratch buffer for reads and fetches. Keep the two separate until a complete replacement passes validation.
 
-Key behaviors that span multiple files and aren't obvious from any one of them:
-
-- **Prices are stored raw, formula is applied late.** `price_cache` and the moving-average store (`nordpool_ma_store`, persisted to SPIFFS at `/nordpool_ma.bin`) keep `rawPricePerKwh`. On load, `prepareNordPoolCacheForCurrentFormula` re-runs `nordPoolRecalculatePricesFromRaw` with current VAT and `fixedCostPerKwh` before display. This means cache survives config changes — don't "fix" it by caching computed prices.
-- **Level (CHEAP/NORMAL/EXPENSIVE/…) is ratio-based against a 72 h moving average** persisted across boots, not absolute thresholds. Resetting the device via the config-reset button clears this store too (see `handleResetRequest` in `main.cpp`).
-- **Cache resolution may differ from configured resolution.** `updateCurrentIntervalFromClock` uses `gState.resolutionMinutes` (the active state), not `gSecrets.nordpoolResolutionMinutes`. Don't switch this to the configured value — it breaks current-interval matching after restart when user changed resolution.
-- **Daily fetch at 13:00 local time** has three outcomes in `handleClockDrivenUpdates`, all of which reschedule in 10 min (`kRetryDailyIfUnchangedSec`): failure, fewer prices than current (keep existing), or unchanged. Only an updated fetch reschedules to the next 13:00. A separate retry loop in `loop()` does exponential backoff (30 s → 30 min, `kRetryOnErrorMaxMs`) whenever `gState` carries an error — these two mechanisms run in parallel and shouldn't be merged.
-- **Timezone is derived from the Nord Pool area**, not configured separately (`timezoneSpecForNordpoolArea`): SE/NO/DK/SYS → CET/CEST, FI/EE/LV/LT → EET/EEST. NTP resync happens periodically (`CONFIG_CLOCK_RESYNC_INTERVAL_SEC`, default 6 h).
-- **Boot without Wi-Fi is a first-class path.** `setup()` loads cache, sets source to `"no wifi"`, sets `gNeedsOnlineInit=true`, and returns. The main loop runs online init once Wi-Fi comes back. Don't add code that assumes `setup()` completed online initialization.
-- **Hardware watchdog is 60 s** and `esp_task_wdt_reset()` lives at the top of `loop()`. Any new blocking work in the main loop must either stay under that or feed the WDT.
-- **Error banner vs. fetch result:** `applyFetchedState` deliberately preserves old `gState.points` on a failed fetch and only updates `gState.error`, so stale prices keep showing with a red banner. Don't overwrite `gState` on fetch failure.
+- Prices and moving averages are stored raw. `price_calculator.cpp` applies VAT and the fixed cost in minor currency units. Scope cache and history to the endpoint, area and currency.
+- Store UTC instants and validate consecutive intervals when reading cache or API data. Use the active resolution for interval lookup. A missing interval has index -1, with no numerical price or marker.
+- Delivery days start at midnight CET/CEST, including for FI/EE/LV/LT. Display dates and the 13:00 schedule follow the configured local timezone. Recompute DST after changing calendar fields.
+- `FetchSchedule` keeps separate daily and error retry timers. Missing tomorrow after 13:00 schedules a ten-minute retry. A failed fetch keeps the active series. Check coverage by UTC end time and retain the current series if it covers more future time.
+- Offline boot can render a cached chart. On Wi-Fi restoration synchronize time and refresh prices. The main loop and the start of each daily request feed the 60-second watchdog.
+- `price_data.cpp` provides JSON filtering and cache encoding. `storage_utils.cpp` owns the SPIFFS mount. Update cache/history versions when changing their formats.
+- The WiFiManager portal uses a random password shown on the TFT. Keep TLS hostname and CA verification enabled. See README.md for trust anchors and the upgrade path.
 
 ## Configuration model
 
