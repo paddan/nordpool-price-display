@@ -2,7 +2,7 @@
 
 ESP32 electricity price display for Nord Pool.
 
-This project runs on a FireBeetle ESP32 and shows:
+This project runs on a FireBeetle ESP32 or a Seeed Studio XIAO ESP32-C6 and shows:
 - Current price as large text (`#.## SEK/NOK/EUR/...`) with color based on price level.
 - Price bars for today + tomorrow at 15/30/60-minute resolution.
 - Current interval with a white downward arrow marker.
@@ -10,13 +10,15 @@ This project runs on a FireBeetle ESP32 and shows:
 
 ## Hardware
 
-- ESP32 board: `FireBeetle-ESP32` (`board = firebeetle32`)
-- Display: one of two supported options (select at build time):
+Select the board and display at build time:
 
-| Environment        | Display                                |
-|--------------------|----------------------------------------|
-| `ili9488_spi`      | 4.0" ILI9488, 480×320, SPI (default)  |
-| `ili9341_parallel` | 2.8" ILI9341, 320×240, 8-bit parallel |
+| Environment                | Board                                             | Display                               |
+|----------------------------|---------------------------------------------------|---------------------------------------|
+| `ili9488_spi` (default)    | FireBeetle ESP32 (`firebeetle32`)                 | 4.0" ILI9488, 480×320, SPI            |
+| `ili9341_parallel`         | FireBeetle ESP32 (`firebeetle32`)                 | 2.8" ILI9341, 320×240, 8-bit parallel |
+| `xiao_esp32c6_ili9488_spi` | Seeed Studio XIAO ESP32-C6 (`seeed_xiao_esp32c6`) | 4.0" ILI9488, 480×320, SPI            |
+
+The XIAO build compiles but has not been tested on hardware yet.
 
 Wiring is documented in `WIRING.md`.
 
@@ -56,7 +58,9 @@ Reset button:
 
 ## Build And Upload
 
-Use PlatformIO Core 6.2.0. Both display environments pin `espressif32@7.1.3`, TFT_eSPI 2.5.43, ArduinoJson 7.4.3 and the tested OpenFontRender and WiFiManager revisions. Check both environments before updating. The parallel TFT driver fails to compile against espressif32 9.0.0 because it calls `gpio_input_get()`.
+Use PlatformIO Core 6.2.0. Both FireBeetle environments pin `espressif32@7.1.3`, TFT_eSPI 2.5.43, ArduinoJson 7.4.3 and the tested OpenFontRender and WiFiManager revisions. Check both environments before updating. The parallel TFT driver fails to compile against espressif32 9.0.0 because it calls `gpio_input_get()`.
+
+The XIAO environment pins `espressif32@9.0.0`, because 7.1.3 has no Arduino support for the ESP32-C6. It also pins a TFT_eSPI master commit, because release 2.5.43 has no ESP32-C6 driver. `scripts/patch_tft_espi_c6.py` adds the one header include that the commit lacks. The board has 4 MB flash, so the environment uses the `no_ota.csv` partition table.
 
 ```bash
 # 4.0" ILI9488 SPI (default)
@@ -67,13 +71,17 @@ platformio run -e ili9488_spi -t upload
 platformio run -e ili9341_parallel
 platformio run -e ili9341_parallel -t upload
 
+# XIAO ESP32-C6 with 4.0" ILI9488 SPI
+platformio run -e xiao_esp32c6_ili9488_spi
+platformio run -e xiao_esp32c6_ili9488_spi -t upload
+
 # Serial monitor
 platformio device monitor -b 115200
 ```
 
 ## Tests
 
-Run `pio test -e native` with a C++17 compiler on macOS or Linux. The Unity suite exercises the same time, scheduling, price, JSON, cache and history code used by the firmware. GitHub Actions runs the suite and builds both display variants on pushes and pull requests.
+Run `pio test -e native` with a C++17 compiler on macOS or Linux. The Unity suite exercises the same time, scheduling, price, JSON, cache and history code used by the firmware. GitHub Actions runs the suite and builds all three firmware environments on pushes and pull requests.
 
 For local formatting, run `clang-format -i src/*.cpp include/[a-z]*.h test/test_prices/*.cpp` from the repository root. This excludes the generated font.
 

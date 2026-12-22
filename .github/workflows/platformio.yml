@@ -13,4 +13,4 @@ jobs:
           python-version: '3.13'
       - run: python -m pip install platformio==6.2.0
       - run: pio test -e native
-      - run: pio run -e ili9488_spi -e ili9341_parallel
+      - run: pio run -e ili9488_spi -e ili9341_parallel -e xiao_esp32c6_ili9488_spi

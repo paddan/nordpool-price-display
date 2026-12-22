@@ -1,6 +1,6 @@
-# FireBeetle ESP32 Wiring
+# Wiring
 
-Two display options are supported. Select the matching build environment in PlatformIO.
+The FireBeetle ESP32 supports two display options. Select the matching build environment in PlatformIO. The Seeed Studio XIAO ESP32-C6 supports the SPI display and has [its own section](#seeed-studio-xiao-esp32-c6-with-40-ili9488-spi-envxiao_esp32c6_ili9488_spi).
 
 ---
 
@@ -75,6 +75,41 @@ Do not use 5V logic on ESP32 signal pins.
 - Avoid `GPIO0`/`GPIO2` on the data bus — they are boot-strapping pins and can cause reset loops.
 - Avoid `GPIO1`/`GPIO3` (UART TX/RX) — flashing can fail with "serial TX path seems down".
 - SD card pins on this shield are not configured.
+
+---
+
+## Seeed Studio XIAO ESP32-C6 with 4.0" ILI9488 SPI (`env:xiao_esp32c6_ili9488_spi`)
+
+The firmware builds for this board but has not been tested on hardware yet.
+
+### XIAO power
+
+| Display pin | Connect to |
+| --- | --- |
+| VDD | XIAO 3V3 |
+| GND | XIAO GND |
+| BL (backlight) | XIAO 3V3 |
+
+### XIAO SPI and control pins
+
+| Display pin | XIAO pin | GPIO | Build flag |
+| --- | --- | --- | --- |
+| CS | D3 | GPIO21 | `TFT_CS=21` |
+| RST | D1 | GPIO1 | `TFT_RST=1` |
+| D/C | D2 | GPIO2 | `TFT_DC=2` |
+| SDI (MOSI) | D10 | GPIO18 | `TFT_MOSI=18` |
+| SCK | D8 | GPIO19 | `TFT_SCLK=19` |
+| SDO (MISO) | not connected | — | `TFT_MISO=-1` |
+
+### XIAO notes
+
+- The silkscreen shows `D` numbers, which differ from the GPIO numbers. Build flags use GPIO numbers.
+- GPIO18 is MOSI here but SCK on the FireBeetle. Do not reuse the FireBeetle table.
+- The optional reset button goes between D7 (GPIO17) and 3V3, which matches the default `CONFIG_RESET_PIN=17` and active HIGH.
+- D0, D4, D5, D6 and D9 stay free. D6 is UART0 TX and carries boot messages, so avoid it for display signals.
+- Do not use GPIO3 or GPIO14 for anything else. They control the antenna switch and are not on the `D` pins.
+- If the board resets when Wi-Fi starts, power the display from a separate 3.3V supply and connect the grounds.
+- The 2.8" parallel display does not fit: it needs 12 GPIOs and the XIAO has 11 on its `D` pins.
 
 ---
 

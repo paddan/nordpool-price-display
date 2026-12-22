@@ -4,25 +4,29 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-PlatformIO/Arduino firmware for a FireBeetle ESP32 that displays Nord Pool electricity prices on a TFT.
+PlatformIO/Arduino firmware for a FireBeetle ESP32 or Seeed Studio XIAO ESP32-C6 that displays Nord Pool electricity prices on a TFT.
 
 ## Build / Flash / Monitor
 
-Two PlatformIO environments select the display hardware at build time:
+Three PlatformIO environments select the board and display at build time:
 
 ```bash
-# 4.0" ILI9488 SPI (default)
+# FireBeetle, 4.0" ILI9488 SPI (default)
 pio run -e ili9488_spi
 pio run -e ili9488_spi -t upload
 
-# 2.8" ILI9341 8-bit parallel
+# FireBeetle, 2.8" ILI9341 8-bit parallel
 pio run -e ili9341_parallel
 pio run -e ili9341_parallel -t upload
+
+# XIAO ESP32-C6, 4.0" ILI9488 SPI
+pio run -e xiao_esp32c6_ili9488_spi
+pio run -e xiao_esp32c6_ili9488_spi -t upload
 
 pio device monitor -b 115200
 ```
 
-Run `pio test -e native` for the host Unity suite and build both display targets after changes. All `TFT_eSPI` pin and driver defines live in `platformio.ini` `build_flags`, not in a `User_Setup.h`. Adding/changing pins must be done there per environment.
+Run `pio test -e native` for the host Unity suite and build all three firmware targets after changes. The XIAO target pins its own platform and TFT_eSPI commit, patched by `scripts/patch_tft_espi_c6.py`. All `TFT_eSPI` pin and driver defines live in `platformio.ini` `build_flags`, not in a `User_Setup.h`. Adding/changing pins must be done there per environment.
 
 ## Architecture
 
