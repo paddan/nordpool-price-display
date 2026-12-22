@@ -6,6 +6,7 @@
 #include <time.h>
 #include <OpenFontRender.h>
 #include <TFT_eSPI.h>
+#include <qrcode.h>
 
 #include "NotoSans_Bold.h"
 #include "display_ui.h"
@@ -42,13 +43,17 @@ constexpr int kClockLabelX = 474;
 constexpr int kErrorTitleY = 93;
 constexpr int kErrorDetailY = 128;
 constexpr int kWifiTitleY = 28;
-constexpr int kWifiStep1Y = 77;
-constexpr int kWifiApNameY = 107;
-constexpr int kWifiStep2Y = 144;
-constexpr int kWifiStep3Y = 173;
-constexpr int kWifiStep4aY = 202;
-constexpr int kWifiStep4bY = 226;
-constexpr int kWifiTimeoutY = 258;
+constexpr int kWifiTextCenterX = 132;
+constexpr int kWifiStep1Y = 80;
+constexpr int kWifiApNameY = 105;
+constexpr int kWifiPasswordLabelY = 138;
+constexpr int kWifiPasswordY = 164;
+constexpr int kWifiStep2Y = 207;
+constexpr int kWifiStep3Y = 234;
+constexpr int kWifiTimeoutY = 294;
+constexpr int kWifiQrX = 265;
+constexpr int kWifiQrY = 62;
+constexpr int kWifiQrBox = 205;
 constexpr int kWifiToutTitleY = 99;
 constexpr int kWifiToutMsgY = 144;
 constexpr int kWifiToutRetryY = 181;
@@ -68,13 +73,17 @@ constexpr int kClockLabelX = 316;
 constexpr int kErrorTitleY = 70;
 constexpr int kErrorDetailY = 96;
 constexpr int kWifiTitleY = 20;
-constexpr int kWifiStep1Y = 58;
-constexpr int kWifiApNameY = 80;
-constexpr int kWifiStep2Y = 108;
-constexpr int kWifiStep3Y = 130;
-constexpr int kWifiStep4aY = 152;
-constexpr int kWifiStep4bY = 170;
-constexpr int kWifiTimeoutY = 194;
+constexpr int kWifiTextCenterX = 95;
+constexpr int kWifiStep1Y = 54;
+constexpr int kWifiApNameY = 74;
+constexpr int kWifiPasswordLabelY = 98;
+constexpr int kWifiPasswordY = 120;
+constexpr int kWifiStep2Y = 148;
+constexpr int kWifiStep3Y = 168;
+constexpr int kWifiTimeoutY = 210;
+constexpr int kWifiQrX = 192;
+constexpr int kWifiQrY = 48;
+constexpr int kWifiQrBox = 123;
 constexpr int kWifiToutTitleY = 74;
 constexpr int kWifiToutMsgY = 108;
 constexpr int kWifiToutRetryY = 136;
@@ -505,11 +514,29 @@ void drawXAxisTicks(const PriceState &state) {
   tft.setTextDatum(TL_DATUM);
 }
 
-void drawCenteredLine(const char *text, int y, uint8_t font, uint16_t color) {
+void drawCenteredLine(const char *text, int y, uint8_t font, uint16_t color, int centerX = kScreenCenterX) {
   tft.setTextDatum(MC_DATUM);
   tft.setTextFont(font);
   tft.setTextColor(color, TFT_BLACK);
-  tft.drawString((text != nullptr) ? text : "", kScreenCenterX, y);
+  tft.drawString((text != nullptr) ? text : "", centerX, y);
+}
+
+// Draws dark modules on white, with the four-module border that scanners need.
+void drawWifiQrCode(esp_qrcode_handle_t qr) {
+  constexpr int kQuietModules = 4;
+  const int size = esp_qrcode_get_size(qr);
+  const int scale = kWifiQrBox / (size + 2 * kQuietModules);
+  const int side = scale * (size + 2 * kQuietModules);
+  const int left = kWifiQrX + (kWifiQrBox - side) / 2;
+  const int top = kWifiQrY + (kWifiQrBox - side) / 2;
+
+  tft.fillRect(left, top, side, side, TFT_WHITE);
+  for (int y = 0; y < size; ++y) {
+    for (int x = 0; x < size; ++x) {
+      if (esp_qrcode_get_module(qr, x, y))
+        tft.fillRect(left + (x + kQuietModules) * scale, top + (y + kQuietModules) * scale, scale, scale, TFT_BLACK);
+    }
+  }
 }
 
 void drawFetchErrorBanner(const char *error) {
@@ -580,15 +607,23 @@ void displayDrawWifiConfigPortal(const char *apName, const char *password, uint1
   tft.fillScreen(TFT_BLACK);
   tft.setTextWrap(false);
   drawCenteredLine("Wi-Fi Setup Mode", kWifiTitleY, 4, TFT_CYAN);
-  drawCenteredLine("1) Connect phone/computer to:", kWifiStep1Y, 2, TFT_LIGHTGREY);
-  drawCenteredLine(ap, kWifiApNameY, 2, TFT_WHITE);
-  char key[28];
-  snprintf(key, sizeof(key), "Password: %s", password);
-  drawCenteredLine(key, kWifiStep2Y, 2, TFT_YELLOW);
-  drawCenteredLine("2) Open 192.168.4.1", kWifiStep3Y, 2, TFT_LIGHTGREY);
-  drawCenteredLine("3) Set Wi-Fi and price options", kWifiStep4aY, 2, TFT_LIGHTGREY);
-  drawCenteredLine("4) Save settings", kWifiStep4bY, 2, TFT_LIGHTGREY);
+  drawCenteredLine("1) Scan the code or join:", kWifiStep1Y, 2, TFT_LIGHTGREY, kWifiTextCenterX);
+  drawCenteredLine(ap, kWifiApNameY, 2, TFT_WHITE, kWifiTextCenterX);
+  drawCenteredLine("Password:", kWifiPasswordLabelY, 2, TFT_LIGHTGREY, kWifiTextCenterX);
+  drawCenteredLine(password, kWifiPasswordY, 4, TFT_YELLOW, kWifiTextCenterX);
+  drawCenteredLine("2) Open 192.168.4.1", kWifiStep2Y, 2, TFT_LIGHTGREY, kWifiTextCenterX);
+  drawCenteredLine("3) Choose settings, then save", kWifiStep3Y, 2, TFT_LIGHTGREY, kWifiTextCenterX);
   drawCenteredLine(timeoutBuf, kWifiTimeoutY, 2, TFT_YELLOW);
+
+  // The generated AP name and password contain no characters that need escaping here.
+  char payload[96];
+  snprintf(payload, sizeof(payload), "WIFI:T:WPA;S:%s;P:%s;;", ap, password);
+  esp_qrcode_config_t config = ESP_QRCODE_CONFIG_DEFAULT();
+  config.display_func = drawWifiQrCode;
+  config.max_qrcode_version = 6;
+  config.qrcode_ecc_level = ESP_QRCODE_ECC_MED;
+  if (esp_qrcode_generate(&config, payload) != ESP_OK)
+    logf("Wi-Fi QR code failed, use the password on the display");
 }
 
 void displayDrawWifiConfigTimeout(uint16_t timeoutSeconds) {

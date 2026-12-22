@@ -253,7 +253,9 @@ bool wifiConnectWithConfigPortal(AppSecrets &secrets, uint16_t portalTimeoutSeco
   snprintf(apName, sizeof(apName), "ElMeter-%" PRIx64, ESP.getEfuseMac());
   wifiManager.setDebugOutput(false);
   char password[13];
-  constexpr char alphabet[] = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  // Lowercase only, for easy typing on a phone. Leaves out look-alikes (i, l, o) and
+  // the wide letters (m, w), so the password always fits beside the QR code.
+  constexpr char alphabet[] = "abcdefghjknpqrstuvxyz";
   for (size_t i = 0; i < sizeof(password) - 1; ++i)
     password[i] = alphabet[esp_random() % (sizeof(alphabet) - 1)];
   password[sizeof(password) - 1] = 0;

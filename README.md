@@ -34,7 +34,7 @@ Wiring is documented in `WIRING.md`.
 
 ## Configuration
 
-The device tries saved Wi-Fi credentials first. If that fails, it opens a WiFiManager portal for 120 seconds. Join `ElMeter-<chipid>` using the random 12-character password shown on the display. Visit `http://192.168.4.1`, set the options, then save. A new password is generated on each boot.
+The device tries saved Wi-Fi credentials first. If that fails, it opens a WiFiManager portal for 120 seconds. Scan the QR code on the display to join `ElMeter-<chipid>`, or type the random password of 12 lowercase letters shown beside it. Visit `http://192.168.4.1`, set the options, then save. A new password is generated on each boot.
 
 | Field | Description | Default |
 |-------|-------------|---------|
