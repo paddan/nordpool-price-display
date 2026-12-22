@@ -80,7 +80,7 @@ Do not use 5V logic on ESP32 signal pins.
 
 ## Seeed Studio XIAO ESP32-C6 with 4.0" ILI9488 SPI (`env:xiao_esp32c6_ili9488_spi`)
 
-The firmware builds for this board but has not been tested on hardware yet.
+The display and the Wi-Fi setup screen have been tested on hardware.
 
 ### XIAO power
 
@@ -99,14 +99,16 @@ The firmware builds for this board but has not been tested on hardware yet.
 | D/C | D2 | GPIO2 | `TFT_DC=2` |
 | SDI (MOSI) | D10 | GPIO18 | `TFT_MOSI=18` |
 | SCK | D8 | GPIO19 | `TFT_SCLK=19` |
-| SDO (MISO) | not connected | — | `TFT_MISO=-1` |
+| SDO (MISO) | not connected | GPIO20 (reserved) | `TFT_MISO=20` |
 
 ### XIAO notes
 
 - The silkscreen shows `D` numbers, which differ from the GPIO numbers. Build flags use GPIO numbers.
+- D8 (SCK) and D5 sit directly opposite each other and are easy to mix up. With SCK on D5 the screen stays white.
 - GPIO18 is MOSI here but SCK on the FireBeetle. Do not reuse the FireBeetle table.
 - The optional reset button goes between D7 (GPIO17) and 3V3, which matches the default `CONFIG_RESET_PIN=17` and active HIGH.
-- D0, D4, D5, D6 and D9 stay free. D6 is UART0 TX and carries boot messages, so avoid it for display signals.
+- D9 (GPIO20) is reserved as MISO. Leave it unconnected, but do not set `TFT_MISO=-1`: that stops the SPI clock and the screen stays white.
+- D0, D4, D5 and D6 stay free. D6 is UART0 TX and carries boot messages, so avoid it for display signals.
 - Do not use GPIO3 or GPIO14 for anything else. They control the antenna switch and are not on the `D` pins.
 - If the board resets when Wi-Fi starts, power the display from a separate 3.3V supply and connect the grounds.
 - The 2.8" parallel display does not fit: it needs 12 GPIOs and the XIAO has 11 on its `D` pins.

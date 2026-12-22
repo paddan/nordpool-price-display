@@ -18,7 +18,7 @@ Select the board and display at build time:
 | `ili9341_parallel`         | FireBeetle ESP32 (`firebeetle32`)                 | 2.8" ILI9341, 320×240, 8-bit parallel |
 | `xiao_esp32c6_ili9488_spi` | Seeed Studio XIAO ESP32-C6 (`seeed_xiao_esp32c6`) | 4.0" ILI9488, 480×320, SPI            |
 
-The XIAO build compiles but has not been tested on hardware yet.
+The display and Wi-Fi setup screen have been tested on the XIAO.
 
 Wiring is documented in `WIRING.md`.
 
