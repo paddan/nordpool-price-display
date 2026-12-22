@@ -49,6 +49,7 @@ constexpr char kPortalCustomHead[] PROGMEM = R"HTML(
   var areaOptions = ["SE1","SE2","SE3","SE4","NO1","NO2","NO3","NO4","NO5","DK1","DK2","FI","EE","LV","LT","SYS"];
   var currencyOptions = ["SEK","EUR","NOK","DKK"];
   var resolutionOptions = ["15","30","60"];
+  var minorUnits = {SEK: "\u00f6re", NOK: "\u00f8re", DKK: "\u00f8re", EUR: "cent"};
 
   function replaceInputWithSelect(inputId, options) {
     var input = document.getElementById(inputId);
@@ -82,10 +83,20 @@ constexpr char kPortalCustomHead[] PROGMEM = R"HTML(
     input.parentNode.replaceChild(select, input);
   }
 
+  function showFixedCostUnit() {
+    var currency = document.getElementById("NordPoolCurrency");
+    var label = document.querySelector("label[for='FixedCostPerKwh']");
+    if (!currency || !label) return;
+    label.textContent = "Total fixed cost / kWh (" + minorUnits[currency.value] + "):";
+  }
+
   window.addEventListener("load", function () {
     replaceInputWithSelect("NordPoolArea", areaOptions);
     replaceInputWithSelect("NordPoolCurrency", currencyOptions);
     replaceInputWithSelect("NordPoolResolution", resolutionOptions);
+    showFixedCostUnit();
+    var currency = document.getElementById("NordPoolCurrency");
+    if (currency) currency.addEventListener("change", showFixedCostUnit);
   });
 })();
 </script>
@@ -234,7 +245,7 @@ bool wifiConnectWithConfigPortal(AppSecrets &secrets, uint16_t portalTimeoutSeco
                                        sizeof(resolutionBuffer));
   WiFiManagerParameter vatPercentParam("VatPercent", "VAT (%):", vatPercentBuffer, sizeof(vatPercentBuffer));
   WiFiManagerParameter fixedCostPerKwhParam("FixedCostPerKwh",
-                                            "Total fixed cost / kWh (cents):", fixedCostPerKwhBuffer,
+                                            "Total fixed cost / kWh (1/100 of the currency):", fixedCostPerKwhBuffer,
                                             sizeof(fixedCostPerKwhBuffer));
 
   gSaveConfigRequested = false;
