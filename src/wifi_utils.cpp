@@ -26,7 +26,7 @@ constexpr char kDefaultNordpoolApiUrl[] = "https://dataportal-api.nordpoolgroup.
 constexpr char kDefaultNordpoolArea[] = "SE3";
 constexpr char kDefaultNordpoolCurrency[] = "SEK";
 constexpr const char *kNordpoolAreas[] = {"SE1", "SE2", "SE3", "SE4", "NO1", "NO2", "NO3", "NO4",
-                                          "NO5", "DK1", "DK2", "FI",  "EE",  "LV",  "LT",  "SYS"};
+                                          "NO5", "DK1", "DK2", "FI",  "EE",  "LV",  "LT"};
 constexpr const char *kNordpoolCurrencies[] = {"SEK", "EUR", "NOK", "DKK"};
 constexpr size_t kNordpoolAreaCount = sizeof(kNordpoolAreas) / sizeof(kNordpoolAreas[0]);
 constexpr size_t kNordpoolCurrencyCount = sizeof(kNordpoolCurrencies) / sizeof(kNordpoolCurrencies[0]);
@@ -43,7 +43,7 @@ uint32_t gLastReconnectAttemptMs = 0;
 constexpr char kPortalCustomHead[] PROGMEM = R"HTML(
 <script>
 (function () {
-  var areaOptions = ["SE1","SE2","SE3","SE4","NO1","NO2","NO3","NO4","NO5","DK1","DK2","FI","EE","LV","LT","SYS"];
+  var areaOptions = ["SE1","SE2","SE3","SE4","NO1","NO2","NO3","NO4","NO5","DK1","DK2","FI","EE","LV","LT"];
   var currencyOptions = ["SEK","EUR","NOK","DKK"];
   var resolutionOptions = ["15","30","60"];
   var minorUnits = {SEK: "\u00f6re", NOK: "\u00f8re", DKK: "\u00f8re", EUR: "cent"};

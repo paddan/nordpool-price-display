@@ -40,7 +40,7 @@ The device tries saved Wi-Fi credentials first. If that fails, it opens a WiFiMa
 | Field | Description | Default |
 |-------|-------------|---------|
 | Nord Pool API URL | HTTPS endpoint without credentials, query or fragment | `https://dataportal-api.nordpoolgroup.com/api/DayAheadPriceIndices` |
-| Nord Pool area | Dropdown: `SE1`–`SE4`, `NO1`–`NO5`, `DK1`–`DK2`, `FI`, `EE`, `LV`, `LT`, `SYS` | `SE3` |
+| Nord Pool area | Dropdown: `SE1`–`SE4`, `NO1`–`NO5`, `DK1`–`DK2`, `FI`, `EE`, `LV`, `LT` | `SE3` |
 | Currency | Dropdown: `SEK`, `EUR`, `NOK`, `DKK` | `SEK` |
 | Resolution (minutes) | Dropdown: `15`, `30`, `60` | `60` |
 | VAT (%) | VAT rate, with a decimal point or comma | `25` |
@@ -90,7 +90,7 @@ For local formatting, run `clang-format -i src/*.cpp include/[a-z]*.h test/test_
 
 - Wi-Fi reconnects in the background. The device uses the configured timezone even offline. It requests NTP updates every six hours and retries after ten minutes if the clock is unset.
 - A compatible cache covering the current interval can skip the initial fetch. A change of resolution triggers a refresh. The old resolution remains usable until replacement data arrives.
-- Interval timestamps are UTC. The chart and clock use CET/CEST for SE, NO, DK and SYS or EET/EEST for FI, EE, LV and LT. Nord Pool delivery days start at midnight CET/CEST in every area.
+- Interval timestamps are UTC. The chart and clock use CET/CEST for SE, NO and DK or EET/EEST for FI, EE, LV and LT. Nord Pool delivery days start at midnight CET/CEST in every area.
 - The device accepts complete delivery days with matching currency, area, resolution, numeric prices and consecutive start/end timestamps. A 15-minute day has 92, 96 or 100 intervals depending on daylight saving time.
 - The display checks the active interval every minute. Without a matching interval it shows “No current price” and no white bar. The device requests a refresh when coverage runs out.
 - Publication checks start at 13:00 local time. If tomorrow is missing or incomplete, the device keeps any valid prices and checks again every ten minutes. Fetch errors independently trigger retries after 30 seconds, doubling up to 30 minutes. Reconnecting triggers an immediate refresh.
