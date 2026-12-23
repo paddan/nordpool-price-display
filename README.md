@@ -61,7 +61,7 @@ Reset button:
 
 Use PlatformIO Core 6.2.0. Both FireBeetle environments pin `espressif32@7.1.3`, TFT_eSPI 2.5.43, ArduinoJson 7.4.3 and the tested OpenFontRender and WiFiManager revisions. Check both environments before updating. The parallel TFT driver fails to compile against espressif32 9.0.0 because it calls `gpio_input_get()`.
 
-The XIAO environment pins `espressif32@9.0.0`, because 7.1.3 has no Arduino support for the ESP32-C6. It also pins a TFT_eSPI master commit, because release 2.5.43 has no ESP32-C6 driver. `scripts/patch_tft_espi_c6.py` adds the one header include that the commit lacks. The board has 4 MB flash, so the environment uses the `no_ota.csv` partition table.
+The XIAO environment pins `espressif32@9.0.0`, because 7.1.3 has no Arduino support for the ESP32-C6. It also pins a TFT_eSPI master commit, because release 2.5.43 has no ESP32-C6 driver. `scripts/patch_tft_espi_c6.py` adds the one header include that the commit lacks. The board has 4 MB flash, so the environment uses the `min_spiffs.csv` partition table. It has two app partitions of 1.9 MB, which firmware updates through the portal need, and 128 KB for stored prices.
 
 ```bash
 # 4.0" ILI9488 SPI (default)
