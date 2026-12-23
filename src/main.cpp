@@ -168,6 +168,7 @@ void setup() {
     pinMode(kConfigResetPin, kConfigResetActiveLevel == LOW ? INPUT_PULLUP : INPUT_PULLDOWN);
   handleResetRequest();
   displayInit();
+  displayDrawStatus("Connecting to Wi-Fi");
   gWasOnline = wifiConnectWithConfigPortal(gSecrets, kWifiPortalTimeoutSec);
   gSecrets.nordpoolApiUrl.toCharArray(gMarket.apiUrl, sizeof(gMarket.apiUrl));
   gSecrets.nordpoolArea.toCharArray(gMarket.area, sizeof(gMarket.area));
@@ -175,8 +176,10 @@ void setup() {
   // Local chart labels must use the configured timezone even without Wi-Fi.
   setenv("TZ", timezoneSpecForNordpoolArea(gMarket.area), 1);
   tzset();
-  if (gWasOnline)
+  if (gWasOnline) {
+    displayDrawStatus("Fetching prices");
     syncClock();
+  }
   if (priceCacheLoad(gMarket, gBuffer)) {
     logf("Price cache loaded: %u points", static_cast<unsigned>(gBuffer.count));
     calculateState(gBuffer);

@@ -557,10 +557,17 @@ void displayInit() {
   tft.writecommand(0x29); // DISPON
   delay(20);
   tft.setRotation(1);
+  // The display memory keeps noise or the previous image until something is drawn.
+  tft.fillScreen(TFT_BLACK);
   ofr.setDrawer(tft);
   ofr.setBackgroundFillMethod(BgFillMethod::Block);
   gOpenFontReady = (ofr.loadFont(NotoSans_Bold, sizeof(NotoSans_Bold)) == 0);
   logf("Display OpenFontRender: %s", gOpenFontReady ? "ready" : "fallback");
+}
+
+void displayDrawStatus(const char *text) {
+  tft.fillScreen(TFT_BLACK);
+  drawCenteredLine(text, tft.height() / 2, 4, TFT_LIGHTGREY);
 }
 
 void displayDrawPrices(const PriceState &state, const char *currency, bool online, const char *error) {
