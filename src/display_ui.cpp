@@ -310,9 +310,10 @@ ChartRange computeChartRange(const PriceState &state) {
   if (state.count == 0)
     return range;
 
-  range.minPrice = state.points[0].price;
-  range.maxPrice = state.points[0].price;
-  for (size_t i = 1; i < state.count; ++i) {
+  // Start from the average, so that its line fits when it is outside the day's prices.
+  range.minPrice = state.runningAverage;
+  range.maxPrice = state.runningAverage;
+  for (size_t i = 0; i < state.count; ++i) {
     if (state.points[i].price < range.minPrice)
       range.minPrice = state.points[i].price;
     if (state.points[i].price > range.maxPrice)
@@ -429,13 +430,7 @@ void drawYAxis(const ChartRange &range, int xAxisY, int drawableH) {
 }
 
 void drawRunningAverage(const PriceState &state, const ChartRange &range, int xAxisY, int drawableH) {
-
-  int yAvg = priceToY(state.runningAverage, range, xAxisY, drawableH);
-  if (yAvg < kChartY)
-    yAvg = kChartY;
-  if (yAvg > xAxisY)
-    yAvg = xAxisY;
-
+  const int yAvg = priceToY(state.runningAverage, range, xAxisY, drawableH);
   for (int x = kChartX; x < (kChartX + kChartW); x += 6) {
     tft.drawFastHLine(x, yAvg, 3, kAverageLineColor);
   }
