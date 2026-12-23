@@ -46,7 +46,7 @@ The device tries saved Wi-Fi credentials first. If that fails, it opens a WiFiMa
 | VAT (%) | VAT rate, with a decimal point or comma | `25` |
 | Total fixed cost / kWh | Fixed cost per kWh in öre (SEK), øre (NOK, DKK) or cent (EUR), with a decimal point or comma. The label follows the selected currency. | `0` |
 
-Settings are stored in NVS. Invalid endpoint settings fall back to the default. The HTTPS client verifies the host using the GTS R4/R1 and ISRG X1/X2 roots in `include/trusted_roots.h`. A custom endpoint must use a supported certificate chain and the same JSON schema. Update the trust anchors if the provider changes its CA.
+Settings are stored in NVS as soon as the form is saved, even without choosing a network. If the portal has closed, restart the device to open it again. Invalid endpoint settings fall back to the default. The HTTPS client verifies the host using the GTS R4/R1 and ISRG X1/X2 roots in `include/trusted_roots.h`. A custom endpoint must use a supported certificate chain and the same JSON schema. Update the trust anchors if the provider changes its CA.
 
 **Upgrade note** — This version uses price cache v3 and history v4. It ignores earlier formats because they lack the market identity or unambiguous UTC timestamps. The first boot after upgrading needs Wi-Fi and a synchronized clock to repopulate prices. Saved Wi-Fi and price settings are retained.
 

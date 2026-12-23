@@ -37,7 +37,6 @@ constexpr size_t kVatPercentMaxLen = 16;
 constexpr size_t kFixedCostPerKwhMaxLen = 16;
 constexpr uint32_t kReconnectCooldownMs = 20000;
 
-bool gSaveConfigRequested = false;
 uint32_t gLastReconnectAttemptMs = 0;
 
 constexpr char kPortalCustomHead[] PROGMEM = R"HTML(
@@ -143,8 +142,6 @@ void normalizeSecrets(AppSecrets &secrets) {
   secrets.fixedCostPerKwh = normalizeFixedCostPerKwh(secrets.fixedCostPerKwh);
 }
 
-void saveConfigCallback() { gSaveConfigRequested = true; }
-
 void saveSecretsToPrefs(const AppSecrets &secrets) {
   Preferences prefs;
   if (!prefs.begin(kPrefsNamespace, false)) {
@@ -230,7 +227,6 @@ bool wifiConnectWithConfigPortal(AppSecrets &secrets, uint16_t portalTimeoutSeco
                                             "Total fixed cost / kWh (1/100 of the currency):", fixedCostPerKwhBuffer,
                                             sizeof(fixedCostPerKwhBuffer));
 
-  gSaveConfigRequested = false;
   wifiManager.addParameter(&apiUrlParam);
   wifiManager.addParameter(&areaParam);
   wifiManager.addParameter(&currencyParam);
@@ -238,7 +234,18 @@ bool wifiConnectWithConfigPortal(AppSecrets &secrets, uint16_t portalTimeoutSeco
   wifiManager.addParameter(&vatPercentParam);
   wifiManager.addParameter(&fixedCostPerKwhParam);
   wifiManager.setConfigPortalTimeout(portalTimeoutSeconds);
-  wifiManager.setSaveConfigCallback(saveConfigCallback);
+  // Save as soon as the form is submitted. The portal accepts settings without a network,
+  // and can then close without ever connecting.
+  wifiManager.setSaveParamsCallback([&]() {
+    secrets.nordpoolApiUrl = apiUrlParam.getValue();
+    secrets.nordpoolArea = areaParam.getValue();
+    secrets.nordpoolCurrency = currencyParam.getValue();
+    secrets.nordpoolResolutionMinutes = parseResolutionToken(resolutionParam.getValue());
+    secrets.vatPercent = parseDecimal(vatPercentParam.getValue(), secrets.vatPercent);
+    secrets.fixedCostPerKwh = parseDecimal(fixedCostPerKwhParam.getValue(), secrets.fixedCostPerKwh);
+    normalizeSecrets(secrets);
+    saveSecretsToPrefs(secrets);
+  });
   wifiManager.setCustomHeadElement(kPortalCustomHead);
   wifiManager.setDarkMode(true);
 
@@ -257,27 +264,11 @@ bool wifiConnectWithConfigPortal(AppSecrets &secrets, uint16_t portalTimeoutSeco
   wifiManager.setAPCallback([apNameString, password, portalTimeoutSeconds](WiFiManager *) {
     displayDrawWifiConfigPortal(apNameString.c_str(), password, portalTimeoutSeconds);
   });
-  wifiManager.setConfigPortalTimeoutCallback(
-      [portalTimeoutSeconds]() { displayDrawWifiConfigTimeout(portalTimeoutSeconds); });
 
   logf("WiFiManager autoConnect start: AP='%s' timeout=%us", apName, (unsigned)portalTimeoutSeconds);
   if (!wifiManager.autoConnect(apName, password)) {
     logf("WiFiManager failed or timed out");
     return false;
-  }
-
-  if (gSaveConfigRequested) {
-    secrets.nordpoolApiUrl = String(apiUrlParam.getValue());
-    secrets.nordpoolArea = String(areaParam.getValue());
-    secrets.nordpoolCurrency = String(currencyParam.getValue());
-    secrets.nordpoolResolutionMinutes = parseResolutionToken(String(resolutionParam.getValue()));
-    secrets.vatPercent = parseDecimal(vatPercentParam.getValue(), secrets.vatPercent);
-    secrets.fixedCostPerKwh = parseDecimal(fixedCostPerKwhParam.getValue(), secrets.fixedCostPerKwh);
-    normalizeSecrets(secrets);
-    saveSecretsToPrefs(secrets);
-    gSaveConfigRequested = false;
-  } else {
-    normalizeSecrets(secrets);
   }
 
   logf("WiFi connected: ssid='%s' ip=%s area=%s currency=%s resolution=%u vat=%.2f%% fixed_minor_kwh=%.2f",
