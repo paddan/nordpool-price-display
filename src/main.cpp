@@ -114,7 +114,7 @@ void calculateState(PriceState &state) {
 void render(time_t now, bool online) {
   gState.currentIndex = findPricePointIndex(gState, now);
   gDisplayedAt = now;
-  displayDrawPrices(gState, gMarket.currency, online ? gError : "No Wi-Fi");
+  displayDrawPrices(gState, gMarket.currency, online, gError);
   if (gState.currentIndex >= 0) {
     const auto &point = gState.points[gState.currentIndex];
     struct tm local;

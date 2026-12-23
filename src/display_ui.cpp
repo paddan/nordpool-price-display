@@ -53,9 +53,6 @@ constexpr int kWifiTimeoutY = 294;
 constexpr int kWifiQrX = 265;
 constexpr int kWifiQrY = 62;
 constexpr int kWifiQrBox = 205;
-constexpr int kWifiToutTitleY = 99;
-constexpr int kWifiToutMsgY = 144;
-constexpr int kWifiToutRetryY = 181;
 #else
 // 2.8" ILI9341 — 320x240 landscape
 constexpr int kScreenCenterX = 160;
@@ -83,9 +80,6 @@ constexpr int kWifiTimeoutY = 210;
 constexpr int kWifiQrX = 192;
 constexpr int kWifiQrY = 48;
 constexpr int kWifiQrBox = 123;
-constexpr int kWifiToutTitleY = 74;
-constexpr int kWifiToutMsgY = 108;
-constexpr int kWifiToutRetryY = 136;
 #endif
 
 constexpr int kPriceCurrencyGapPx = 8;
@@ -330,14 +324,14 @@ int priceToY(float price, const ChartRange &range, int xAxisY, int drawableH) {
   return xAxisY - (int)(normalized * static_cast<float>(drawableH));
 }
 
-void drawErrorScreen(const char *errorText) {
+void drawErrorScreen(const char *title, const char *detail) {
   tft.setTextDatum(MC_DATUM);
   tft.setTextColor(TFT_RED, TFT_BLACK);
   tft.setTextFont(4);
-  tft.drawString("Fetch failed", kScreenCenterX, kErrorTitleY);
+  tft.drawString(title, kScreenCenterX, kErrorTitleY);
   tft.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
   tft.setTextFont(2);
-  tft.drawString(errorText, kScreenCenterX, kErrorDetailY);
+  tft.drawString(detail, kScreenCenterX, kErrorDetailY);
 }
 
 // Draws off-screen first, so the clock does not flicker when it updates every second.
@@ -566,16 +560,21 @@ void displayInit() {
   logf("Display OpenFontRender: %s", gOpenFontReady ? "ready" : "fallback");
 }
 
-void displayDrawPrices(const PriceState &state, const char *currency, const char *error) {
+void displayDrawPrices(const PriceState &state, const char *currency, bool online, const char *error) {
   tft.fillScreen(TFT_BLACK);
   tft.setTextWrap(false);
   tft.setTextSize(1);
   drawClockLabel();
 
   if (!state.count) {
-    drawErrorScreen(error ? error : "No prices");
+    if (online)
+      drawErrorScreen("Fetch failed", error ? error : "No prices");
+    else
+      drawErrorScreen("No Wi-Fi", "Restart the device to open Wi-Fi setup");
     return;
   }
+  if (!online)
+    error = "No Wi-Fi";
   if (error)
     drawFetchErrorBanner(error);
 
@@ -628,15 +627,4 @@ void displayDrawWifiConfigPortal(const char *apName, const char *password, uint1
   config.qrcode_ecc_level = ESP_QRCODE_ECC_MED;
   if (esp_qrcode_generate(&config, payload) != ESP_OK)
     logf("Wi-Fi QR code failed, use the password on the display");
-}
-
-void displayDrawWifiConfigTimeout(uint16_t timeoutSeconds) {
-  char timeoutBuf[40];
-  snprintf(timeoutBuf, sizeof(timeoutBuf), "Timed out after %us", (unsigned)timeoutSeconds);
-
-  tft.fillScreen(TFT_BLACK);
-  tft.setTextWrap(false);
-  drawCenteredLine("Wi-Fi Setup Timed Out", kWifiToutTitleY, 4, TFT_RED);
-  drawCenteredLine(timeoutBuf, kWifiToutMsgY, 2, TFT_LIGHTGREY);
-  drawCenteredLine("Press reset or reboot to retry", kWifiToutRetryY, 2, TFT_LIGHTGREY);
 }
