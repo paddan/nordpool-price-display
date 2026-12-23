@@ -182,6 +182,15 @@ void test_price_formula_and_bands() {
   TEST_ASSERT_TRUE(classifyPrice(-1, 0) == PriceLevel::Unknown);
 }
 
+void test_decimal_input_accepts_comma() {
+  TEST_ASSERT_EQUAL_FLOAT(84.5f, parseDecimal("84.5", 1));
+  TEST_ASSERT_EQUAL_FLOAT(84.5f, parseDecimal("84,5", 1));
+  TEST_ASSERT_EQUAL_FLOAT(-0.25f, parseDecimal(" -0,25 ", 1));
+  TEST_ASSERT_EQUAL_FLOAT(0, parseDecimal("0", 1));
+  for (const char *invalid : {"", " ", "abc", "84,5 kr", "1,2,3", "1.234,5"})
+    TEST_ASSERT_EQUAL_FLOAT(1, parseDecimal(invalid, 1));
+}
+
 void test_cache_preserves_raw_prices_and_rejects_wrong_market() {
   JsonDocument doc;
   auto source = series(local(10, 25), 49, 15);
@@ -307,6 +316,7 @@ int main() {
   RUN_TEST(test_missing_tomorrow_and_retries);
   RUN_TEST(test_retry_and_wifi_restoration);
   RUN_TEST(test_price_formula_and_bands);
+  RUN_TEST(test_decimal_input_accepts_comma);
   RUN_TEST(test_cache_preserves_raw_prices_and_rejects_wrong_market);
   RUN_TEST(test_history_rollover_and_identity);
   RUN_TEST(test_invalid_api_response_is_never_published);

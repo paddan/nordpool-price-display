@@ -2,11 +2,8 @@
 #include <Preferences.h>
 #include <WiFi.h>
 #include <WiFiManager.h>
-#include <ctype.h>
 #include <esp_system.h>
 #include <inttypes.h>
-#include <math.h>
-#include <stdlib.h>
 
 #include "display_ui.h"
 #include "logging_utils.h"
@@ -131,21 +128,6 @@ uint16_t parseResolutionToken(const String &value) {
   String parsed = value;
   parsed.trim();
   return normalizeResolutionMinutes(static_cast<int>(parsed.toInt()));
-}
-
-float parseFloatToken(const String &value, float fallback) {
-  String parsed = value;
-  parsed.trim();
-  if (parsed.isEmpty())
-    return fallback;
-
-  char *end = nullptr;
-  const float result = strtof(parsed.c_str(), &end);
-  if (end == parsed.c_str())
-    return fallback;
-  while (*end != '\0' && isspace((unsigned char)*end))
-    ++end;
-  return *end == '\0' ? result : fallback;
 }
 
 void normalizeSecrets(AppSecrets &secrets) {
@@ -289,9 +271,8 @@ bool wifiConnectWithConfigPortal(AppSecrets &secrets, uint16_t portalTimeoutSeco
     secrets.nordpoolArea = String(areaParam.getValue());
     secrets.nordpoolCurrency = String(currencyParam.getValue());
     secrets.nordpoolResolutionMinutes = parseResolutionToken(String(resolutionParam.getValue()));
-    secrets.vatPercent = parseFloatToken(String(vatPercentParam.getValue()), secrets.vatPercent);
-    secrets.fixedCostPerKwh =
-        parseFloatToken(String(fixedCostPerKwhParam.getValue()), secrets.fixedCostPerKwh);
+    secrets.vatPercent = parseDecimal(vatPercentParam.getValue(), secrets.vatPercent);
+    secrets.fixedCostPerKwh = parseDecimal(fixedCostPerKwhParam.getValue(), secrets.fixedCostPerKwh);
     normalizeSecrets(secrets);
     saveSecretsToPrefs(secrets);
     gSaveConfigRequested = false;

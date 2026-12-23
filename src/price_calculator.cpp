@@ -1,5 +1,26 @@
 #include "price_calculator.h"
+#include <ctype.h>
 #include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+float parseDecimal(const char *text, float fallback) {
+  char buffer[24];
+  const size_t length = strlen(text);
+  if (length >= sizeof(buffer))
+    return fallback;
+  // strtof only knows the decimal point, but most users of the portal type a comma.
+  for (size_t i = 0; i <= length; ++i)
+    buffer[i] = text[i] == ',' ? '.' : text[i];
+
+  char *end = nullptr;
+  const float result = strtof(buffer, &end);
+  if (end == buffer)
+    return fallback;
+  while (isspace((unsigned char)*end))
+    ++end;
+  return *end == '\0' ? result : fallback;
+}
 
 float normalizeVatPercent(float value) {
   return isfinite(value) && value >= 0 && value <= 100 ? value : kDefaultVatPercent;

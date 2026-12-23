@@ -43,8 +43,8 @@ The device tries saved Wi-Fi credentials first. If that fails, it opens a WiFiMa
 | Nord Pool area | Dropdown: `SE1`–`SE4`, `NO1`–`NO5`, `DK1`–`DK2`, `FI`, `EE`, `LV`, `LT`, `SYS` | `SE3` |
 | Currency | Dropdown: `SEK`, `EUR`, `NOK`, `DKK` | `SEK` |
 | Resolution (minutes) | Dropdown: `15`, `30`, `60` | `60` |
-| VAT (%) | VAT rate | `25` |
-| Total fixed cost / kWh | Fixed cost per kWh in öre (SEK), øre (NOK, DKK) or cent (EUR). The label follows the selected currency. | `0` |
+| VAT (%) | VAT rate, with a decimal point or comma | `25` |
+| Total fixed cost / kWh | Fixed cost per kWh in öre (SEK), øre (NOK, DKK) or cent (EUR), with a decimal point or comma. The label follows the selected currency. | `0` |
 
 Settings are stored in NVS. Invalid endpoint settings fall back to the default. The HTTPS client verifies the host using the GTS R4/R1 and ISRG X1/X2 roots in `include/trusted_roots.h`. A custom endpoint must use a supported certificate chain and the same JSON schema. Update the trust anchors if the provider changes its CA.
 

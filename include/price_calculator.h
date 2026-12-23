@@ -3,6 +3,7 @@
 
 constexpr float kDefaultVatPercent = 25.0f;
 constexpr float kDefaultFixedCostPerKwh = 0.0f;
+float parseDecimal(const char *text, float fallback);
 float normalizeVatPercent(float value);
 float normalizeFixedCostPerKwh(float value);
 float calculatePrice(float raw, float vatPercent, float fixedMinor);
