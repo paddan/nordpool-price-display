@@ -38,6 +38,7 @@ constexpr int kChartY = 125;
 constexpr int kChartW = 438;
 constexpr int kChartH = 185;
 constexpr int kClockLabelX = 474;
+constexpr int kClockFontSize = 34;
 constexpr int kErrorTitleY = 93;
 constexpr int kErrorDetailY = 128;
 constexpr int kWifiTitleY = 28;
@@ -66,6 +67,8 @@ constexpr int kChartY = 106;
 constexpr int kChartW = 286;
 constexpr int kChartH = 126;
 constexpr int kClockLabelX = 316;
+// A larger clock would run into prices of 10 or more, so keep the bitmap fonts here.
+constexpr int kClockFontSize = 0;
 constexpr int kErrorTitleY = 70;
 constexpr int kErrorDetailY = 96;
 constexpr int kWifiTitleY = 20;
@@ -94,6 +97,7 @@ constexpr int kCurrentBarMinWidth = 3;
 constexpr int kYAxisFontSize = 2;
 constexpr int kTopXAxisFontSize = 2;
 constexpr int kClockLabelY = 2;
+constexpr int kClockSecondsGapPx = 2;
 constexpr uint16_t kAverageLineColor = TFT_CYAN;
 
 void formatPriceValue(float value, char *out, size_t outSize) {
@@ -335,20 +339,49 @@ void drawErrorScreen(const char *errorText) {
   tft.drawString(errorText, kScreenCenterX, kErrorDetailY);
 }
 
+// Draws off-screen first, so the clock does not flicker when it updates every second.
+bool drawSmoothClock(const char *text) {
+  constexpr int kWidth = 4 * kClockFontSize;
+  constexpr int kHeight = kClockFontSize;
+  static TFT_eSprite sprite(&tft);
+  if (!sprite.created() && !sprite.createSprite(kWidth, kHeight))
+    return false;
+  sprite.fillSprite(TFT_BLACK);
+  ofr.setDrawer(sprite);
+  ofr.setFontColor(TFT_LIGHTGREY, TFT_BLACK);
+  ofr.setFontSize(kClockFontSize);
+  // Left alignment keeps the digits still. Right alignment follows the shape of the last one.
+  ofr.setAlignment(Align::MiddleLeft);
+  ofr.setCursor(0, kHeight / 2);
+  ofr.printf("%s", text);
+  ofr.setDrawer(tft);
+  sprite.pushSprite(kClockLabelX - kWidth, kClockLabelY);
+  return true;
+}
+
 void drawClockLabel() {
-  char text[6] = "--:--";
+  char text[9] = "--:--:--";
   const time_t now = time(nullptr);
   if (now >= kValidEpochMin) {
     struct tm tmNow;
     if (localtime_r(&now, &tmNow)) {
-      strftime(text, sizeof(text), "%H:%M", &tmNow);
+      strftime(text, sizeof(text), "%H:%M:%S", &tmNow);
     }
   }
 
+  if (kClockFontSize > 0 && gOpenFontReady && drawSmoothClock(text))
+    return;
+
+  // Hours and minutes in the large bitmap font, seconds in the small one beside them.
+  text[5] = '\0';
+  const char *seconds = text + 6;
   tft.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
-  tft.setTextFont(4);
   tft.setTextDatum(TR_DATUM);
-  tft.drawString(text, kClockLabelX, kClockLabelY);
+  tft.setTextFont(2);
+  tft.drawString(seconds, kClockLabelX, kClockLabelY);
+  const int minutesX = kClockLabelX - tft.textWidth(seconds) - kClockSecondsGapPx;
+  tft.setTextFont(4);
+  tft.drawString(text, minutesX, kClockLabelY);
   tft.setTextDatum(TL_DATUM);
 }
 

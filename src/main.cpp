@@ -47,7 +47,7 @@ PriceState gBuffer;
 MarketKey gMarket;
 AppSecrets gSecrets;
 FetchSchedule gSchedule;
-time_t gDisplayedMinute = 0;
+time_t gDisplayedAt = 0;
 uint32_t gLastSyncMs = 0;
 bool gWasOnline = false;
 const char *gError = nullptr;
@@ -113,7 +113,7 @@ void calculateState(PriceState &state) {
 
 void render(time_t now, bool online) {
   gState.currentIndex = findPricePointIndex(gState, now);
-  gDisplayedMinute = now / 60;
+  gDisplayedAt = now;
   displayDrawPrices(gState, gMarket.currency, online ? gError : "No Wi-Fi");
   if (gState.currentIndex >= 0) {
     const auto &point = gState.points[gState.currentIndex];
@@ -203,14 +203,12 @@ void loop() {
     syncClock();
     now = time(nullptr);
   }
-  if (changed || now / 60 != gDisplayedMinute) {
-    const int idx = findPricePointIndex(gState, now);
-    if (changed || idx != gState.currentIndex)
-      render(now, online);
-    else {
-      displayRefreshClock();
-      gDisplayedMinute = now / 60;
-    }
+  if (changed ||
+      (now / 60 != gDisplayedAt / 60 && findPricePointIndex(gState, now) != gState.currentIndex)) {
+    render(now, online);
+  } else if (now != gDisplayedAt) {
+    displayRefreshClock();
+    gDisplayedAt = now;
   }
   if (!gSchedule.daily && now >= kValidEpochMin)
     gSchedule.daily = nextDailyFetch(now, gState, gMarket.area, false);
