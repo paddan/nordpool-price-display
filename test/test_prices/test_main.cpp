@@ -92,6 +92,47 @@ void test_coverage_ignores_expired_intervals() {
   TEST_ASSERT_FALSE(hasNewPriceInfo(fresh, fresh));
 }
 
+void test_previous_day_stays_until_tomorrow_arrives() {
+  // The days before and after both clock changes have 23, 24 or 25 hours.
+  const struct {
+    int month, day, hours, todayHours;
+  } cases[] = {{1, 1, 48, 24}, {3, 28, 47, 23}, {3, 29, 47, 24}, {10, 24, 49, 25}, {10, 25, 49, 24}};
+  for (const auto &c : cases) {
+    const auto shown = series(local(c.month, c.day), c.hours, 15);
+    const auto today = series(local(c.month, c.day + 1), c.todayHours, 15);
+    const size_t offset = shown.count - today.count;
+
+    auto fetched = today;
+    for (size_t i = 0; i < fetched.count; ++i)
+      fetched.points[i].rawPricePerKwh = shown.points[offset + i].rawPricePerKwh;
+    keepPreviousDay(fetched, shown);
+    TEST_ASSERT_FALSE(hasNewPriceInfo(fetched, shown));
+
+    // A revised price for today replaces the old one.
+    fetched = today;
+    fetched.points[3].rawPricePerKwh = 9;
+    keepPreviousDay(fetched, shown);
+    TEST_ASSERT_EQUAL_INT(shown.count, fetched.count);
+    TEST_ASSERT_EQUAL_INT(shown.points[0].startsAt, fetched.points[0].startsAt);
+    TEST_ASSERT_EQUAL_INT(today.points[0].startsAt, fetched.points[offset].startsAt);
+    TEST_ASSERT_EQUAL_FLOAT(9, fetched.points[offset + 3].rawPricePerKwh);
+  }
+
+  const auto shown = series(local(1, 1), 48);
+  auto withTomorrow = series(local(1, 2), 48);
+  keepPreviousDay(withTomorrow, shown);
+  TEST_ASSERT_EQUAL_INT(48, withTomorrow.count);
+  TEST_ASSERT_EQUAL_INT(local(1, 2), withTomorrow.points[0].startsAt);
+
+  auto otherResolution = series(local(1, 2), 24, 15);
+  keepPreviousDay(otherResolution, shown);
+  TEST_ASSERT_EQUAL_INT(96, otherResolution.count);
+
+  auto first = series(local(1, 2), 24);
+  keepPreviousDay(first, PriceState());
+  TEST_ASSERT_EQUAL_INT(24, first.count);
+}
+
 void test_missing_tomorrow_and_retries() {
   const auto now = local(1, 2, 14);
   for (int hours : {24, 25, 47}) {
@@ -262,6 +303,7 @@ int main() {
   RUN_TEST(test_repeated_hour);
   RUN_TEST(test_dst_delivery_and_schedule);
   RUN_TEST(test_coverage_ignores_expired_intervals);
+  RUN_TEST(test_previous_day_stays_until_tomorrow_arrives);
   RUN_TEST(test_missing_tomorrow_and_retries);
   RUN_TEST(test_retry_and_wifi_restoration);
   RUN_TEST(test_price_formula_and_bands);

@@ -4,7 +4,7 @@ ESP32 electricity price display for Nord Pool.
 
 This project runs on a FireBeetle ESP32 or a Seeed Studio XIAO ESP32-C6 and shows:
 - Current price as large text (`#.## SEK/NOK/EUR/...`) with color based on price level.
-- Price bars for today + tomorrow at 15/30/60-minute resolution.
+- Price bars for today + tomorrow at 15/30/60-minute resolution. Yesterday stays until tomorrow's prices are available.
 - Current interval as a white bar.
 - A clock with seconds.
 - A red status banner on connection or fetch failure. The current price and white bar disappear when the clock or price interval is unavailable.

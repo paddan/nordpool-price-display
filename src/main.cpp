@@ -131,6 +131,9 @@ void render(time_t now, bool online) {
 void refreshPrices() {
   const char *error = fetchNordPoolPriceInfo(gMarket, gSecrets.nordpoolResolutionMinutes, gBuffer);
   time_t now = time(nullptr);
+  // Today alone would drop yesterday from the chart before tomorrow can take its place.
+  if (!error)
+    keepPreviousDay(gBuffer, gState);
   if (!error && wouldReduceCoverage(gBuffer, gState, now)) {
     if (findPricePointIndex(gBuffer, now) < 0)
       error = "No current price";

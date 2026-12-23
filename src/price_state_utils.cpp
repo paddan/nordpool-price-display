@@ -42,3 +42,17 @@ bool hasNewPriceInfo(const PriceState &fetched, const PriceState &current) {
   }
   return false;
 }
+
+void keepPreviousDay(PriceState &fetched, const PriceState &current) {
+  if (!fetched.count || fetched.count >= current.count ||
+      fetched.resolutionMinutes != current.resolutionMinutes ||
+      coverageEnd(fetched) != coverageEnd(current))
+    return;
+  // Both series are consecutive and end together, so only the earlier intervals are missing.
+  const size_t earlier = current.count - fetched.count;
+  for (size_t i = fetched.count; i-- > 0;)
+    fetched.points[i + earlier] = fetched.points[i];
+  for (size_t i = 0; i < earlier; ++i)
+    fetched.points[i] = current.points[i];
+  fetched.count = current.count;
+}
