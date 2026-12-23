@@ -207,7 +207,7 @@ static const Rgb kLevelColors[] = {
     Rgb(96, 210, 110),  // CHEAP
     Rgb(245, 190, 70),  // NORMAL
     Rgb(185, 55, 35),   // EXPENSIVE / HIGH
-    Rgb(100, 0, 0),     // VERY_EXPENSIVE
+    Rgb(255, 30, 30),   // VERY_EXPENSIVE
 };
 
 uint8_t lerpU8(uint8_t a, uint8_t b, float t) {
