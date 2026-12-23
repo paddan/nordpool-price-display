@@ -107,6 +107,7 @@ For local formatting, run `clang-format -i src/*.cpp include/[a-z]*.h test/test_
 | `display_ui.cpp` | TFT rendering and portal instructions |
 | `nordpool_client.cpp`, `price_data.cpp` | HTTPS, JSON validation and cache format |
 | `price_calculator.cpp`, `price_history.cpp` | Price formula, level bands and rolling history |
+| `chart_axis.cpp` | Tick spacing and labels for the price axis |
 | `price_state_utils.cpp`, `time_utils.cpp` | Interval lookup, coverage and local calendar boundaries |
 | `price_cache.cpp`, `nordpool_ma_store.cpp`, `storage_utils.cpp` | Shared SPIFFS mount, price cache and binary history |
 | `wifi_utils.cpp`, `logging_utils.cpp` | WiFiManager portal, NVS settings, reconnects and serial logging |

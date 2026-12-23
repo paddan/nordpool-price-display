@@ -1,4 +1,5 @@
 #include <unity.h>
+#include "chart_axis.h"
 #include "price_data.h"
 #include "price_calculator.h"
 #include "price_state_utils.h"
@@ -191,6 +192,23 @@ void test_decimal_input_accepts_comma() {
     TEST_ASSERT_EQUAL_FLOAT(1, parseDecimal(invalid, 1));
 }
 
+void test_axis_has_readable_labels_for_every_span() {
+  for (float span = 0.03f; span < 30; span *= 1.05f) {
+    const auto axis = axisScale(span);
+    const float labelStep = axis.tickStep * axis.ticksPerLabel;
+    // A rounded label must show the value where it is drawn.
+    const float precision = axis.decimals == 2 ? 100 : 1;
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, roundf(labelStep * precision), labelStep * precision);
+    TEST_ASSERT_TRUE(span / labelStep >= 1);
+    TEST_ASSERT_TRUE(span / labelStep <= 12);
+  }
+  // Prices in SEK keep whole numbers with half ticks.
+  TEST_ASSERT_EQUAL_FLOAT(0.5f, axisScale(1.3f).tickStep);
+  TEST_ASSERT_EQUAL_INT(2, axisScale(1.3f).ticksPerLabel);
+  TEST_ASSERT_EQUAL_INT(0, axisScale(1.3f).decimals);
+  TEST_ASSERT_EQUAL_FLOAT(2, axisScale(12.5f).tickStep);
+}
+
 void test_cache_preserves_raw_prices_and_rejects_wrong_market() {
   JsonDocument doc;
   auto source = series(local(10, 25), 49, 15);
@@ -317,6 +335,7 @@ int main() {
   RUN_TEST(test_retry_and_wifi_restoration);
   RUN_TEST(test_price_formula_and_bands);
   RUN_TEST(test_decimal_input_accepts_comma);
+  RUN_TEST(test_axis_has_readable_labels_for_every_span);
   RUN_TEST(test_cache_preserves_raw_prices_and_rejects_wrong_market);
   RUN_TEST(test_history_rollover_and_identity);
   RUN_TEST(test_invalid_api_response_is_never_published);

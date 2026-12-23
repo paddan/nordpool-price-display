@@ -9,6 +9,7 @@
 #include <qrcode.h>
 
 #include "NotoSans_Bold.h"
+#include "chart_axis.h"
 #include "display_ui.h"
 #include "time_utils.h"
 #include "logging_utils.h"
@@ -384,45 +385,41 @@ void drawClockLabel() {
 }
 
 void drawYAxis(const ChartRange &range, int xAxisY, int drawableH) {
-  tft.setTextFont(kYAxisFontSize);
-
-  auto drawAxisValueLabel = [&](float value, int y) {
-    char label[12];
-    snprintf(label, sizeof(label), "%.1f", value);
-    tft.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
-    tft.setTextDatum(MR_DATUM);
-    tft.drawString(label, kChartX - 3, y);
-  };
-
+  const AxisScale axis = axisScale(range.span);
   const int yTop = xAxisY - drawableH;
   const int yBottom = xAxisY;
 
-  const float halfStart = ceilf(range.minPrice * 2.0f) / 2.0f;
-  const float halfEnd = floorf(range.maxPrice * 2.0f) / 2.0f;
-
-  const float tickStep = range.span > 12 ? ceilf(range.span / 10) : 0.5f;
-  for (float tick = ceilf(halfStart / tickStep) * tickStep; tick <= halfEnd + 0.001f; tick += tickStep) {
-    const int yTick = priceToY(tick, range, xAxisY, drawableH);
-    const bool isWhole = fabsf(tick - roundf(tick)) < 0.01f;
-    const int tickLen = isWhole ? 6 : 3;
-    tft.drawFastHLine(kChartX - tickLen, yTick, tickLen, TFT_DARKGREY);
-
-    if (!isWhole)
-      continue;
-    if (abs(yTick - yBottom) < 8 || abs(yTick - yTop) < 8)
-      continue;
-
-    char label[8];
-    snprintf(label, sizeof(label), "%d", (int)roundf(tick));
+  auto drawLabel = [](float value, int decimals, int rightX, int y) {
+    char label[16];
+    snprintf(label, sizeof(label), "%.*f", decimals, value);
     tft.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
     tft.setTextDatum(MR_DATUM);
-    tft.drawString(label, kAxisLabelX, yTick);
+    tft.setTextFont(kYAxisFontSize);
+    if (tft.textWidth(label) >= kChartX)
+      tft.setTextFont(1);
+    // Move wide labels right, so that they start on the screen, but not into the chart.
+    tft.drawString(label, constrain((int)tft.textWidth(label), rightX, kChartX - 1), y);
+  };
+
+  // Two-decimal labels need a full line of space to the labels at the ends.
+  const int endGap = axis.decimals > 0 ? 16 : 8;
+  const int firstTick = (int)ceilf(range.minPrice / axis.tickStep);
+  const int lastTick = (int)floorf(range.maxPrice / axis.tickStep);
+  for (int i = firstTick; i <= lastTick; ++i) {
+    const float tick = i * axis.tickStep;
+    const int yTick = priceToY(tick, range, xAxisY, drawableH);
+    const bool hasLabel = i % axis.ticksPerLabel == 0;
+    const int tickLen = hasLabel ? 6 : 3;
+    tft.drawFastHLine(kChartX - tickLen, yTick, tickLen, TFT_DARKGREY);
+    if (hasLabel && abs(yTick - yBottom) >= endGap && abs(yTick - yTop) >= endGap)
+      drawLabel(tick, axis.decimals, kAxisLabelX, yTick);
   }
 
   tft.drawFastHLine(kChartX - 8, yBottom, 8, TFT_DARKGREY);
   tft.drawFastHLine(kChartX - 8, yTop, 8, TFT_DARKGREY);
-  drawAxisValueLabel(range.minPrice, yBottom);
-  drawAxisValueLabel(range.maxPrice, yTop);
+  const int endDecimals = max(1, axis.decimals);
+  drawLabel(range.minPrice, endDecimals, kChartX - 3, yBottom);
+  drawLabel(range.maxPrice, endDecimals, kChartX - 3, yTop);
   tft.setTextDatum(TL_DATUM);
 }
 
