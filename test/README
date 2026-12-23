@@ -6,7 +6,7 @@ Keep hardware-specific I/O out of the native build_src_filter in platformio.ini.
 
 Manual device checks after flashing
 - Check the portal password, settings and clock on both screens.
-- Confirm a valid price and pointer after NTP and HTTPS synchronization.
+- Confirm a valid price and white current bar after NTP and HTTPS synchronization.
 - Disconnect Wi-Fi and confirm the clock and interval continue to advance.
 - Reconnect, change market settings and verify the previous market is absent.
 - Restart with matching settings and check the cache and rolling average.

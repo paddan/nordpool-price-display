@@ -37,8 +37,6 @@ constexpr int kChartX = 35;
 constexpr int kChartY = 125;
 constexpr int kChartW = 420;
 constexpr int kChartH = 185;
-constexpr int kCurrentArrowHalfWidth = 3;
-constexpr int kCurrentArrowHeight = 10;
 constexpr int kClockLabelX = 474;
 constexpr int kErrorTitleY = 93;
 constexpr int kErrorDetailY = 128;
@@ -67,8 +65,6 @@ constexpr int kChartX = 30;
 constexpr int kChartY = 106;
 constexpr int kChartW = 286;
 constexpr int kChartH = 126;
-constexpr int kCurrentArrowHalfWidth = 3;
-constexpr int kCurrentArrowHeight = 9;
 constexpr int kClockLabelX = 316;
 constexpr int kErrorTitleY = 70;
 constexpr int kErrorDetailY = 96;
@@ -92,7 +88,9 @@ constexpr int kWifiToutRetryY = 136;
 constexpr int kPriceCurrencyGapPx = 8;
 constexpr int kDayLabelY = kChartY - 20;
 constexpr int kAxisLabelX = kChartX - 8;
-constexpr uint16_t kCurrentArrowColor = TFT_WHITE;
+constexpr uint16_t kCurrentBarColor = TFT_WHITE;
+// Two days at 15 minutes leave 1-2 px per bar, too thin to spot.
+constexpr int kCurrentBarMinWidth = 3;
 constexpr int kYAxisFontSize = 2;
 constexpr int kTopXAxisFontSize = 2;
 constexpr int kClockLabelY = 2;
@@ -410,38 +408,6 @@ void drawRunningAverage(const PriceState &state, const ChartRange &range, int xA
   }
 }
 
-void drawCurrentArrow(int barX, int barW, int barY) {
-  const int centerX = barX + (barW / 2);
-  int tipY = barY - 1;
-  if (tipY < (kChartY + 3))
-    tipY = kChartY + 3;
-
-  int baseY = tipY - kCurrentArrowHeight;
-  if (baseY < (kChartY + 1)) {
-    baseY = kChartY + 1;
-    tipY = baseY + kCurrentArrowHeight;
-  }
-
-  tft.fillTriangle(centerX - kCurrentArrowHalfWidth, baseY, centerX + kCurrentArrowHalfWidth, baseY, centerX,
-                   tipY, kCurrentArrowColor);
-}
-
-void drawCurrentMarker(const PriceState &state, const ChartRange &range, int xAxisY, int drawableH) {
-  if (state.currentIndex < 0 || state.currentIndex >= (int)state.count)
-    return;
-  const int pointCount = (int)state.count;
-  const int i = state.currentIndex;
-  const int x0 = kChartX + (((int)i * kChartW) / pointCount);
-  const int x1 = kChartX + ((((int)i + 1) * kChartW) / pointCount);
-  const int w = max(1, x1 - x0);
-  const int y = priceToY(state.points[i].price, range, xAxisY, drawableH);
-  // Thin pointer line from chart top down to bar top; arrow is drawn on top.
-  const int centerX = x0 + (w / 2);
-  const int lineEnd = max(y - 1, kChartY);
-  tft.drawFastVLine(centerX, kChartY, lineEnd - kChartY + 1, kCurrentArrowColor);
-  drawCurrentArrow(x0, w, y);
-}
-
 void drawBars(const PriceState &state, const ChartRange &range, const LevelBand bands[5], int xAxisY,
               int drawableH) {
   int lastDay = -1;
@@ -471,6 +437,17 @@ void drawBars(const PriceState &state, const ChartRange &range, const LevelBand 
     tft.drawString(dayText, x, kDayLabelY);
     tft.setTextDatum(TL_DATUM);
   }
+
+  // Draw the current bar last, since it can be wider than its slot.
+  const int current = state.currentIndex;
+  if (current < 0 || current >= pointCount)
+    return;
+  const int x0 = kChartX + ((current * kChartW) / pointCount);
+  const int slotW = kChartX + (((current + 1) * kChartW) / pointCount) - x0;
+  const int w = max(kCurrentBarMinWidth, slotW);
+  const int x = constrain(x0 - (w - slotW) / 2, kChartX, kChartX + kChartW - w);
+  const int y = priceToY(state.points[current].price, range, xAxisY, drawableH);
+  tft.fillRect(x, y, w, xAxisY - y + 1, kCurrentBarColor);
 }
 
 void drawXAxisTicks(const PriceState &state) {
@@ -594,7 +571,6 @@ void displayDrawPrices(const PriceState &state, const char *currency, const char
   drawBars(state, range, bands, xAxisY, drawableH);
   drawXAxisTicks(state);
   drawRunningAverage(state, range, xAxisY, drawableH);
-  drawCurrentMarker(state, range, xAxisY, drawableH);
 }
 
 void displayRefreshClock() { drawClockLabel(); }
