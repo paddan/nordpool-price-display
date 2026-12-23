@@ -39,6 +39,7 @@ constexpr int kChartW = 438;
 constexpr int kChartH = 185;
 constexpr int kClockLabelX = 474;
 constexpr int kClockFontSize = 34;
+constexpr int kErrorBannerY = 7;
 constexpr int kErrorTitleY = 93;
 constexpr int kErrorDetailY = 128;
 constexpr int kWifiTitleY = 28;
@@ -66,6 +67,8 @@ constexpr int kChartH = 126;
 constexpr int kClockLabelX = 316;
 // A larger clock would run into prices of 10 or more, so keep the bitmap fonts here.
 constexpr int kClockFontSize = 0;
+// At the very top, since the digits of the price start at y = 15.
+constexpr int kErrorBannerY = 0;
 constexpr int kErrorTitleY = 70;
 constexpr int kErrorDetailY = 96;
 constexpr int kWifiTitleY = 20;
@@ -542,7 +545,7 @@ void drawFetchErrorBanner(const char *error) {
   tft.setTextFont(2);
   tft.setTextColor(TFT_RED, TFT_BLACK);
   tft.setTextDatum(TL_DATUM);
-  tft.drawString(error, 4, kClockLabelY + 5);
+  tft.drawString(error, 4, kErrorBannerY);
 }
 } // namespace
 
