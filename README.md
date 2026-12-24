@@ -11,6 +11,12 @@ This project runs on a FireBeetle ESP32 or a Seeed Studio XIAO ESP32-C6 and show
 - Text, dates and decimal commas in the language of the price area: Swedish, Norwegian, Danish, Finnish, Estonian, Latvian or Lithuanian. The settings page and the serial log are in English.
 - A red status banner on connection or fetch failure. The current price and white bar disappear when the clock or price interval is unavailable.
 
+| 4.0" ILI9488, 480×320 | 2.8" ILI9341, 320×240 |
+|---|---|
+| ![Price display on the 4.0" screen](docs/images/ili9488.png) | ![Price display on the 2.8" screen](docs/images/ili9341.png) |
+
+The images are rendered on a computer by the firmware's display code, with example prices for SE3 at 15-minute resolution.
+
 ## Hardware
 
 Select the board and display at build time:
