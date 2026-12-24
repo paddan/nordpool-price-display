@@ -731,8 +731,8 @@ void displayDrawWifiConfigPortal(const char *apName, const char *password, uint1
   drawText(gText->setupTitle, kScreenCenterX, kWifiTitleY, kTitleFontSize, TFT_CYAN, TextAnchor::Center);
   auto drawStep = [](const char *text, int y, int size, uint16_t color) {
     // Stay on the screen and clear of the QR code.
-    constexpr int kMaxWidth = 2 * (min(kWifiTextCenterX, kWifiQrX - kWifiTextCenterX) - 3);
-    drawText(text, kWifiTextCenterX, y, size, color, TextAnchor::Center, kMaxWidth);
+    const int maxWidth = 2 * (min(kWifiTextCenterX, kWifiQrX - kWifiTextCenterX) - 3);
+    drawText(text, kWifiTextCenterX, y, size, color, TextAnchor::Center, maxWidth);
   };
   drawStep(gText->setupScan, kWifiStep1Y, kTextFontSize, TFT_LIGHTGREY);
   drawStep(ap, kWifiApNameY, kTextFontSize, TFT_WHITE);
