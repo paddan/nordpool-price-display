@@ -135,10 +135,12 @@ void refreshPrices() {
   if (error == FetchError::None)
     keepPreviousDay(gBuffer, gState);
   if (error == FetchError::None && wouldReduceCoverage(gBuffer, gState, now)) {
-    if (findPricePointIndex(gBuffer, now) < 0)
+    if (findPricePointIndex(gBuffer, now) < 0) {
+      logf("Fetched prices do not cover the current time");
       error = FetchError::NoCurrentPrice;
-    else
+    } else {
       logf("Keeping existing longer coverage");
+    }
   } else if (error == FetchError::None && hasNewPriceInfo(gBuffer, gState)) {
     calculateState(gBuffer);
     gState = gBuffer;
