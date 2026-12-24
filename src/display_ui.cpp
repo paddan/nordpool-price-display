@@ -112,6 +112,8 @@ constexpr int kAxisLabelX = kChartX - 8;
 constexpr uint16_t kCurrentBarColor = TFT_WHITE;
 // Two days at 15 minutes leave 1-2 px per bar, too thin to spot.
 constexpr int kCurrentBarMinWidth = 3;
+// Keeps the current bar visible when the price is close to zero.
+constexpr int kCurrentBarMinHeight = 8;
 constexpr int kYAxisFontSize = 2;
 constexpr int kTopXAxisFontSize = 2;
 constexpr int kClockLabelY = 2;
@@ -583,7 +585,13 @@ void drawBars(const PriceState &state, const ChartRange &range, const LevelBand 
   const int slotW = kChartX + (((current + 1) * kChartW) / pointCount) - x0;
   const int w = max(kCurrentBarMinWidth, slotW);
   const int x = constrain(x0 - (w - slotW) / 2, kChartX, kChartX + kChartW - w);
-  drawBar(x, w, state.points[current].price, range, xAxisY, drawableH, kCurrentBarColor);
+  const float price = state.points[current].price;
+  const int y = priceToY(price, range, xAxisY, drawableH);
+  const int yZero = priceToY(0, range, xAxisY, drawableH);
+  const int h = max(kCurrentBarMinHeight, abs(yZero - y) + 1);
+  // Grow away from zero, but stay inside the chart.
+  const int top = constrain(price < 0 ? yZero : yZero - h + 1, kChartY, xAxisY - h + 1);
+  tft.fillRect(x, top, w, h, kCurrentBarColor);
 }
 
 void drawXAxisTicks(const PriceState &state) {
