@@ -15,6 +15,9 @@ struct MarketKey {
 
 enum class PriceLevel : uint8_t { VeryCheap, Cheap, Normal, Expensive, VeryExpensive, Unknown };
 
+// Reasons that the display can show. The serial log has the details.
+enum class FetchError : uint8_t { None, ClockNotSet, NoPrices, RequestFailed, InvalidData, NoCurrentPrice };
+
 struct PricePoint {
   time_t startsAt = 0;
   float rawPricePerKwh = 0;

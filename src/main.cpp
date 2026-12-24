@@ -50,7 +50,7 @@ FetchSchedule gSchedule;
 time_t gDisplayedAt = 0;
 uint32_t gLastSyncMs = 0;
 bool gWasOnline = false;
-const char *gError = nullptr;
+FetchError gError = FetchError::None;
 constexpr int kConfigResetPin = CONFIG_RESET_PIN;
 constexpr int kConfigResetActiveLevel = CONFIG_RESET_ACTIVE_LEVEL;
 
@@ -129,17 +129,17 @@ void render(time_t now, bool online) {
 }
 
 void refreshPrices() {
-  const char *error = fetchNordPoolPriceInfo(gMarket, gSecrets.nordpoolResolutionMinutes, gBuffer);
+  FetchError error = fetchNordPoolPriceInfo(gMarket, gSecrets.nordpoolResolutionMinutes, gBuffer);
   time_t now = time(nullptr);
   // Today alone would drop yesterday from the chart before tomorrow can take its place.
-  if (!error)
+  if (error == FetchError::None)
     keepPreviousDay(gBuffer, gState);
-  if (!error && wouldReduceCoverage(gBuffer, gState, now)) {
+  if (error == FetchError::None && wouldReduceCoverage(gBuffer, gState, now)) {
     if (findPricePointIndex(gBuffer, now) < 0)
-      error = "No current price";
+      error = FetchError::NoCurrentPrice;
     else
       logf("Keeping existing longer coverage");
-  } else if (!error && hasNewPriceInfo(gBuffer, gState)) {
+  } else if (error == FetchError::None && hasNewPriceInfo(gBuffer, gState)) {
     calculateState(gBuffer);
     gState = gBuffer;
     if (!priceCacheSave(gMarket, gState))
@@ -147,9 +147,10 @@ void refreshPrices() {
   }
   gError = error;
   now = time(nullptr);
-  gSchedule.recordAttempt(now, millis(), error != nullptr, gState, gMarket.area);
-  if (error)
-    logf("Fetch failed: %s. Retry in %u s", error, static_cast<unsigned>(gSchedule.retryMs / 1000));
+  gSchedule.recordAttempt(now, millis(), error != FetchError::None, gState, gMarket.area);
+  if (error != FetchError::None)
+    logf("Fetch failed: error %u. Retry in %u s", static_cast<unsigned>(error),
+         static_cast<unsigned>(gSchedule.retryMs / 1000));
   render(now, true);
 }
 
@@ -168,16 +169,20 @@ void setup() {
     pinMode(kConfigResetPin, kConfigResetActiveLevel == LOW ? INPUT_PULLUP : INPUT_PULLDOWN);
   handleResetRequest();
   displayInit();
-  displayDrawStatus("Connecting to Wi-Fi");
+  loadAppSecrets(gSecrets);
+  displaySetArea(gSecrets.nordpoolArea.c_str());
+  displayDrawConnecting();
   gWasOnline = wifiConnectWithConfigPortal(gSecrets, kWifiPortalTimeoutSec);
   gSecrets.nordpoolApiUrl.toCharArray(gMarket.apiUrl, sizeof(gMarket.apiUrl));
   gSecrets.nordpoolArea.toCharArray(gMarket.area, sizeof(gMarket.area));
   gSecrets.nordpoolCurrency.toCharArray(gMarket.currency, sizeof(gMarket.currency));
+  // The area can have changed in the portal.
+  displaySetArea(gMarket.area);
   // Local chart labels must use the configured timezone even without Wi-Fi.
   setenv("TZ", timezoneSpecForNordpoolArea(gMarket.area), 1);
   tzset();
   if (gWasOnline) {
-    displayDrawStatus("Fetching prices");
+    displayDrawFetching();
     syncClock();
   }
   if (priceCacheLoad(gMarket, gBuffer)) {

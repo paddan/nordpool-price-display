@@ -3,11 +3,12 @@
 ESP32 electricity price display for Nord Pool.
 
 This project runs on a FireBeetle ESP32 or a Seeed Studio XIAO ESP32-C6 and shows:
-- Current price as large white text (`#.##`) with the currency and the price level in words, from `VERY LOW` to `VERY HIGH`.
-- When the cheapest three remaining hours start, with their average price. The current interval counts. This is hidden when less than three hours of prices remain or a long price leaves no room.
+- Current price as large white text (`#.##`) with the currency and the price level in words, for example `MYCKET LÅGT`.
+- When the cheapest three remaining hours start, with their average price. The current interval counts. This is hidden when less than three hours of prices remain or a very long price leaves no room.
 - Price bars from zero for today + tomorrow at 15/30/60-minute resolution. Passed intervals are dimmed and negative prices hang below the zero line. Yesterday stays until tomorrow's prices are available.
 - Current interval as a white bar.
 - A clock with seconds.
+- Text, dates and decimal commas in the language of the price area: Swedish, Norwegian, Danish, Finnish, Estonian, Latvian or Lithuanian. The settings page and the serial log are in English.
 - A red status banner on connection or fetch failure. The current price and white bar disappear when the clock or price interval is unavailable.
 
 ## Hardware
@@ -93,7 +94,7 @@ For local formatting, run `clang-format -i src/*.cpp include/[a-z]*.h test/test_
 - A compatible cache covering the current interval can skip the initial fetch. A change of resolution triggers a refresh. The old resolution remains usable until replacement data arrives.
 - Interval timestamps are UTC. The chart and clock use CET/CEST for SE, NO and DK or EET/EEST for FI, EE, LV and LT. Nord Pool delivery days start at midnight CET/CEST in every area.
 - The device accepts complete delivery days with matching currency, area, resolution, numeric prices and consecutive start/end timestamps. A 15-minute day has 92, 96 or 100 intervals depending on daylight saving time.
-- The display checks the active interval every minute. Without a matching interval it shows “No current price” and no white bar. The device requests a refresh when coverage runs out.
+- The display checks the active interval every minute. Without a matching interval it says that the current price is missing and shows no white bar. The device requests a refresh when coverage runs out.
 - Publication checks start at 13:00 local time. If tomorrow is missing or incomplete, the device keeps any valid prices and checks again every ten minutes. Fetch errors independently trigger retries after 30 seconds, doubling up to 30 minutes. Reconnecting triggers an immediate refresh.
 - The task watchdog has a 60-second timeout. Each of the two daily HTTP requests starts with a watchdog reset.
 - Displayed prices use `raw_per_kWh * (1 + VAT / 100) + fixed_minor_per_kWh / 100`. The MessagePack cache in `/price_cache.msgpack` stores the first UTC instant, resolution and raw prices without decimal rounding. Only changed series are written. Changing VAT or fixed costs recalculates prices without invalidating the cache.
@@ -108,6 +109,7 @@ For local formatting, run `clang-format -i src/*.cpp include/[a-z]*.h test/test_
 | `display_ui.cpp` | TFT rendering and portal instructions |
 | `nordpool_client.cpp`, `price_data.cpp` | HTTPS, JSON validation and cache format |
 | `price_calculator.cpp`, `price_history.cpp` | Price formula, level bands and rolling history |
+| `ui_text.cpp` | Display texts for each language |
 | `chart_axis.cpp` | Tick spacing and labels for the price axis |
 | `price_state_utils.cpp`, `time_utils.cpp` | Interval lookup, coverage and local calendar boundaries |
 | `price_cache.cpp`, `nordpool_ma_store.cpp`, `storage_utils.cpp` | Shared SPIFFS mount, price cache and binary history |
@@ -117,5 +119,6 @@ Shared types and interfaces live in `include/`. The native test suite lives in `
 
 ## Notes
 
+- `include/NotoSans_Bold.h` only has the characters listed at its top. Extend the subset before using others in `ui_text.cpp`.
 - SPIFFS reports a benign mount error on first boot after flashing — `SPIFFS.begin(true)` formats the partition automatically.
 - If the display stays white, verify wiring continuity and that the correct build environment is selected.

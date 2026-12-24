@@ -6,6 +6,7 @@
 #include "nordpool_ma_store.h"
 #include "time_utils.h"
 #include "scheduling_utils.h"
+#include "ui_text.h"
 #include <stdlib.h>
 #include <string.h>
 #include <string>
@@ -339,6 +340,17 @@ void test_invalid_api_response_is_never_published() {
   TEST_ASSERT_FALSE(appendDeliveryDay(doc, key, start, start + 86400, empty));
 }
 
+void test_language_follows_price_area() {
+  TEST_ASSERT_EQUAL_STRING("idag", uiTextForArea("SE1").today);
+  TEST_ASSERT_EQUAL_PTR(&uiTextForArea("SE1"), &uiTextForArea("SE4"));
+  TEST_ASSERT_EQUAL_PTR(&uiTextForArea("SE3"), &uiTextForArea(""));
+  const char *const areas[] = {"SE3", "NO5", "DK1", "FI", "EE", "LV", "LT"};
+  for (const char *a : areas) {
+    for (const char *b : areas)
+      TEST_ASSERT_EQUAL(a == b, &uiTextForArea(a) == &uiTextForArea(b));
+  }
+}
+
 void test_endpoint_requires_https() {
   TEST_ASSERT_TRUE(validApiUrl(market().apiUrl));
   TEST_ASSERT_FALSE(validApiUrl("http://example.org"));
@@ -365,6 +377,7 @@ int main() {
   RUN_TEST(test_cache_preserves_raw_prices_and_rejects_wrong_market);
   RUN_TEST(test_history_rollover_and_identity);
   RUN_TEST(test_invalid_api_response_is_never_published);
+  RUN_TEST(test_language_follows_price_area);
   RUN_TEST(test_endpoint_requires_https);
   return UNITY_END();
 }

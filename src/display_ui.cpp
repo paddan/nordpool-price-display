@@ -13,12 +13,14 @@
 #include "display_ui.h"
 #include "price_state_utils.h"
 #include "time_utils.h"
+#include "ui_text.h"
 #include "logging_utils.h"
 
 namespace {
 TFT_eSPI tft;
 OpenFontRender ofr;
 bool gOpenFontReady = false;
+const UiText *gText = &uiTextForArea("");
 
 // Screen coordinate system:
 // - X grows to the right
@@ -36,7 +38,9 @@ constexpr int kPriceX = 6;
 constexpr int kPriceCenterY = 55;
 constexpr int kPriceFontSize = 100;
 constexpr int kCurrencyFontSize = 34;
-constexpr int kLevelFontSize = 20;
+constexpr int kTitleFontSize = 26;
+constexpr int kTextFontSize = 17;
+constexpr int kLevelFontSize = 18;
 constexpr int kLevelHeight = 28;
 constexpr int kCheapestY = 40;
 constexpr int kChartX = 35;
@@ -67,8 +71,9 @@ constexpr int kPriceCenterY = 47;
 // Leaves room for the level and the cheapest period to the right of the price.
 constexpr int kPriceFontSize = 62;
 constexpr int kCurrencyFontSize = 24;
-// Smooth text of this size is hard to read here, so keep the bitmap font.
-constexpr int kLevelFontSize = 0;
+constexpr int kTitleFontSize = 22;
+constexpr int kTextFontSize = 14;
+constexpr int kLevelFontSize = 12;
 constexpr int kLevelHeight = 20;
 constexpr int kCheapestY = 28;
 constexpr int kChartX = 30;
@@ -96,6 +101,7 @@ constexpr int kWifiQrBox = 123;
 
 // At the very top, since the price starts just below.
 constexpr int kErrorBannerY = 0;
+constexpr int kBannerFontSize = 14;
 constexpr int kPriceGapPx = 10;
 constexpr int kLevelPaddingPx = 6;
 constexpr int kCheapestMinutes = 3 * 60;
@@ -112,10 +118,13 @@ constexpr int kClockLabelY = 2;
 constexpr int kClockSecondsGapPx = 2;
 constexpr uint16_t kAverageLineColor = TFT_CYAN;
 
-void formatPriceValue(float value, char *out, size_t outSize) {
+void formatPriceValue(float value, char *out, size_t outSize, int decimals = 2) {
   if (outSize == 0)
     return;
-  snprintf(out, outSize, "%.2f", value);
+  snprintf(out, outSize, "%.*f", decimals, value);
+  // Every language on the display uses a decimal comma.
+  if (char *point = strchr(out, '.'))
+    *point = ',';
 }
 
 void hardResetController() {
@@ -130,6 +139,50 @@ void hardResetController() {
   delay(150);
 #endif
 #endif
+}
+
+// Finds the largest font size, up to the given one, at which the text fits.
+int fitFontSize(const char *text, int size, int maxWidth) {
+  constexpr int kSmallest = 9;
+  for (;; --size) {
+    ofr.setFontSize(size);
+    if (size <= kSmallest || (int)ofr.getTextWidth("%s", text) <= maxWidth)
+      return size;
+  }
+}
+
+enum class TextAnchor { Left, Center, Right };
+
+// Draws text in the language of the display, with y at its middle. The bitmap fonts only have ASCII, so they
+// are just a fallback. Returns the width.
+int drawText(const char *text, int x, int y, int size, uint16_t color, TextAnchor anchor,
+             int maxWidth = TFT_HEIGHT, uint16_t background = TFT_BLACK) {
+  if (!gOpenFontReady) {
+    tft.setTextFont(size >= kTitleFontSize ? 4 : 2);
+    tft.setTextColor(color, background);
+    tft.setTextDatum(anchor == TextAnchor::Left     ? ML_DATUM
+                     : anchor == TextAnchor::Center ? MC_DATUM
+                                                    : MR_DATUM);
+    tft.drawString(text, x, y);
+    tft.setTextDatum(TL_DATUM);
+    return tft.textWidth(text);
+  }
+  fitFontSize(text, size, maxWidth);
+  const int width = (int)ofr.getTextWidth("%s", text);
+  ofr.setFontColor(color, background);
+  ofr.setAlignment(Align::MiddleLeft);
+  ofr.setCursor(anchor == TextAnchor::Left ? x : anchor == TextAnchor::Center ? x - width / 2 : x - width, y);
+  ofr.printf("%s", text);
+  return width;
+}
+
+int measureText(const char *text, int size) {
+  if (!gOpenFontReady) {
+    tft.setTextFont(size >= kTitleFontSize ? 4 : 2);
+    return tft.textWidth(text);
+  }
+  ofr.setFontSize(size);
+  return (int)ofr.getTextWidth("%s", text);
 }
 
 struct ChartRange {
@@ -282,7 +335,6 @@ int priceToY(float price, const ChartRange &range, int xAxisY, int drawableH) {
 // Draws the current price in white, with the currency and the price level stacked to the right of it.
 // Returns the x coordinate where the block ends.
 int drawCurrentPrice(const PricePoint &point, const char *currency) {
-  static const char *const kLevelNames[] = {"VERY LOW", "LOW", "NORMAL", "HIGH", "VERY HIGH"};
   char priceText[16];
   formatPriceValue(point.price, priceText, sizeof(priceText));
   const int currencyY = kPriceCenterY - kLevelHeight / 2 - 4;
@@ -320,32 +372,15 @@ int drawCurrentPrice(const PricePoint &point, const char *currency) {
   const int rank = static_cast<int>(point.level);
   if (rank < 0 || rank > 4)
     return right;
-  const char *name = kLevelNames[rank];
+  const char *name = gText->levels[rank];
   const Rgb &rgb = kLevelColors[rank];
   const uint16_t background = tft.color565(rgb.r, rgb.g, rgb.b);
   // The dark red of HIGH needs white text, the other colors need black.
   const uint16_t foreground = point.level == PriceLevel::Expensive ? TFT_WHITE : TFT_BLACK;
-  const bool smooth = kLevelFontSize > 0 && gOpenFontReady;
-  int textWidth;
-  if (smooth) {
-    ofr.setFontSize(kLevelFontSize);
-    textWidth = (int)ofr.getTextWidth("%s", name);
-  } else {
-    tft.setTextFont(2);
-    textWidth = tft.textWidth(name);
-  }
-  const int width = textWidth + 2 * kLevelPaddingPx;
+  const int width = measureText(name, kLevelFontSize) + 2 * kLevelPaddingPx;
   tft.fillRoundRect(infoX, levelY, width, kLevelHeight, 4, background);
-  if (smooth) {
-    ofr.setFontColor(foreground, background);
-    ofr.setCursor(infoX + kLevelPaddingPx, levelY + kLevelHeight / 2);
-    ofr.printf("%s", name);
-  } else {
-    tft.setTextColor(foreground, background);
-    tft.setTextDatum(ML_DATUM);
-    tft.drawString(name, infoX + kLevelPaddingPx, levelY + kLevelHeight / 2);
-    tft.setTextDatum(TL_DATUM);
-  }
+  drawText(name, infoX + kLevelPaddingPx, levelY + kLevelHeight / 2, kLevelFontSize, foreground,
+           TextAnchor::Left, TFT_HEIGHT, background);
   return max(right, infoX + width);
 }
 
@@ -360,39 +395,50 @@ void drawCheapestPeriod(const PriceState &state, int leftLimit) {
       !localtime_r(&state.points[state.currentIndex].startsAt, &nowLocal))
     return;
 
-  char title[16];
-  snprintf(title, sizeof(title), "Cheapest %d h", kCheapestMinutes / 60);
-  char startText[6] = "now";
+  char title[32];
+  snprintf(title, sizeof(title), "%s %d %s", gText->cheapest, kCheapestMinutes / 60, gText->hourUnit);
+  char startText[8];
+  snprintf(startText, sizeof(startText), "%s", gText->now);
   if (start != state.currentIndex)
     strftime(startText, sizeof(startText), "%H:%M", &startLocal);
   char priceText[16];
   formatPriceValue(average, priceText, sizeof(priceText));
   char detail[32];
-  snprintf(detail, sizeof(detail), "%s %s", startLocal.tm_yday == nowLocal.tm_yday ? "today" : "tomorrow",
-           priceText);
+  snprintf(detail, sizeof(detail), "%s %s",
+           startLocal.tm_yday == nowLocal.tm_yday ? gText->today : gText->tomorrow, priceText);
 
-  tft.setTextFont(2);
-  // A price of 10 or more can leave too little room.
-  if (kClockLabelX - max(tft.textWidth(title), tft.textWidth(detail)) < leftLimit + 4)
+  // A long price or level leaves less room, so use one smaller size for both lines.
+  const int room = kClockLabelX - leftLimit - 6;
+  int size = kTextFontSize;
+  if (gOpenFontReady)
+    size = fitFontSize(detail, fitFontSize(title, size, room), room);
+  if (max(measureText(title, size), measureText(detail, size)) > room)
     return;
-  tft.setTextDatum(TR_DATUM);
-  tft.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
-  tft.drawString(title, kClockLabelX, kCheapestY);
-  tft.drawString(detail, kClockLabelX, kCheapestY + 42);
-  tft.setTextColor(TFT_WHITE, TFT_BLACK);
-  tft.setTextFont(4);
-  tft.drawString(startText, kClockLabelX, kCheapestY + 16);
-  tft.setTextDatum(TL_DATUM);
+  drawText(title, kClockLabelX, kCheapestY + 8, size, TFT_LIGHTGREY, TextAnchor::Right);
+  drawText(startText, kClockLabelX, kCheapestY + 28, kTitleFontSize, TFT_WHITE, TextAnchor::Right);
+  drawText(detail, kClockLabelX, kCheapestY + 49, size, TFT_LIGHTGREY, TextAnchor::Right);
+}
+
+const char *errorText(FetchError error) {
+  switch (error) {
+  case FetchError::ClockNotSet:
+    return gText->clockNotSet;
+  case FetchError::RequestFailed:
+    return gText->requestFailed;
+  case FetchError::InvalidData:
+    return gText->invalidData;
+  case FetchError::NoCurrentPrice:
+    return gText->noCurrentPrice;
+  default:
+    return gText->noPrices;
+  }
 }
 
 void drawErrorScreen(const char *title, const char *detail) {
-  tft.setTextDatum(MC_DATUM);
-  tft.setTextColor(TFT_RED, TFT_BLACK);
-  tft.setTextFont(4);
-  tft.drawString(title, kScreenCenterX, kErrorTitleY);
-  tft.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
-  tft.setTextFont(2);
-  tft.drawString(detail, kScreenCenterX, kErrorDetailY);
+  constexpr int kMaxWidth = 2 * kScreenCenterX - 8;
+  drawText(title, kScreenCenterX, kErrorTitleY, kTitleFontSize, TFT_RED, TextAnchor::Center, kMaxWidth);
+  drawText(detail, kScreenCenterX, kErrorDetailY, kTextFontSize, TFT_LIGHTGREY, TextAnchor::Center,
+           kMaxWidth);
 }
 
 // Draws off-screen first, so the clock does not flicker when it updates every second.
@@ -448,7 +494,7 @@ void drawYAxis(const ChartRange &range, int xAxisY, int drawableH) {
 
   auto drawLabel = [](float value, int decimals, int rightX, int y) {
     char label[16];
-    snprintf(label, sizeof(label), "%.*f", decimals, value);
+    formatPriceValue(value, label, sizeof(label), decimals);
     tft.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
     tft.setTextDatum(MR_DATUM);
     tft.setTextFont(kYAxisFontSize);
@@ -518,8 +564,10 @@ void drawBars(const PriceState &state, const ChartRange &range, const LevelBand 
     if (!localtime_r(&p.startsAt, &local) || local.tm_yday == lastDay)
       continue;
     lastDay = local.tm_yday;
-    char dayText[6];
-    strftime(dayText, sizeof(dayText), "%d/%m", &local);
+    const int month = local.tm_mon + 1;
+    char dayText[24];
+    snprintf(dayText, sizeof(dayText), "%02d%c%02d", gText->monthFirst ? month : local.tm_mday,
+             gText->dateSeparator, gText->monthFirst ? local.tm_mday : month);
     tft.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
     tft.setTextFont(kTopXAxisFontSize);
     tft.setTextDatum(TC_DATUM);
@@ -579,13 +627,6 @@ void drawXAxisTicks(const PriceState &state) {
   tft.setTextDatum(TL_DATUM);
 }
 
-void drawCenteredLine(const char *text, int y, uint8_t font, uint16_t color, int centerX = kScreenCenterX) {
-  tft.setTextDatum(MC_DATUM);
-  tft.setTextFont(font);
-  tft.setTextColor(color, TFT_BLACK);
-  tft.drawString((text != nullptr) ? text : "", centerX, y);
-}
-
 // Draws dark modules on white, with the four-module border that scanners need.
 void drawWifiQrCode(esp_qrcode_handle_t qr) {
   constexpr int kQuietModules = 4;
@@ -604,11 +645,13 @@ void drawWifiQrCode(esp_qrcode_handle_t qr) {
   }
 }
 
-void drawFetchErrorBanner(const char *error) {
-  tft.setTextFont(2);
-  tft.setTextColor(TFT_RED, TFT_BLACK);
-  tft.setTextDatum(TL_DATUM);
-  tft.drawString(error, 4, kErrorBannerY);
+void drawErrorBanner(const char *error) {
+  drawText(error, 4, kErrorBannerY + 8, kBannerFontSize, TFT_RED, TextAnchor::Left);
+}
+
+void drawStatus(const char *text) {
+  tft.fillScreen(TFT_BLACK);
+  drawText(text, kScreenCenterX, tft.height() / 2, kTitleFontSize, TFT_LIGHTGREY, TextAnchor::Center);
 }
 } // namespace
 
@@ -628,12 +671,13 @@ void displayInit() {
   logf("Display OpenFontRender: %s", gOpenFontReady ? "ready" : "fallback");
 }
 
-void displayDrawStatus(const char *text) {
-  tft.fillScreen(TFT_BLACK);
-  drawCenteredLine(text, tft.height() / 2, 4, TFT_LIGHTGREY);
-}
+void displaySetArea(const char *area) { gText = &uiTextForArea(area); }
 
-void displayDrawPrices(const PriceState &state, const char *currency, bool online, const char *error) {
+void displayDrawConnecting() { drawStatus(gText->connecting); }
+
+void displayDrawFetching() { drawStatus(gText->fetching); }
+
+void displayDrawPrices(const PriceState &state, const char *currency, bool online, FetchError error) {
   tft.fillScreen(TFT_BLACK);
   tft.setTextWrap(false);
   tft.setTextSize(1);
@@ -641,15 +685,15 @@ void displayDrawPrices(const PriceState &state, const char *currency, bool onlin
 
   if (!state.count) {
     if (online)
-      drawErrorScreen("Fetch failed", error ? error : "No prices");
+      drawErrorScreen(gText->fetchFailed, errorText(error));
     else
-      drawErrorScreen("No Wi-Fi", "Restart the device to open Wi-Fi setup");
+      drawErrorScreen(gText->noWifi, gText->reopenSetup);
     return;
   }
   if (!online)
-    error = "No Wi-Fi";
-  if (error)
-    drawFetchErrorBanner(error);
+    drawErrorBanner(gText->noWifi);
+  else if (error != FetchError::None)
+    drawErrorBanner(errorText(error));
 
   const int xAxisY = kChartY + kChartH - 1;
   const int drawableH = kChartH - 4;
@@ -661,7 +705,7 @@ void displayDrawPrices(const PriceState &state, const char *currency, bool onlin
     const int priceRight = drawCurrentPrice(state.points[state.currentIndex], currency);
     drawCheapestPeriod(state, priceRight);
   } else {
-    drawCenteredLine("No current price", kPriceCenterY, 4, TFT_LIGHTGREY);
+    drawText(gText->noCurrentPrice, kPriceX, kPriceCenterY, kTitleFontSize, TFT_LIGHTGREY, TextAnchor::Left);
   }
   tft.setTextDatum(TL_DATUM);
 
@@ -677,19 +721,26 @@ void displayRefreshClock() { drawClockLabel(); }
 
 void displayDrawWifiConfigPortal(const char *apName, const char *password, uint16_t timeoutSeconds) {
   const char *ap = (apName != nullptr && apName[0] != '\0') ? apName : "ElMeter";
-  char timeoutBuf[24];
-  snprintf(timeoutBuf, sizeof(timeoutBuf), "Portal timeout: %us", (unsigned)timeoutSeconds);
+  char openText[48];
+  snprintf(openText, sizeof(openText), "%s 192.168.4.1", gText->setupOpen);
+  char timeoutText[48];
+  snprintf(timeoutText, sizeof(timeoutText), "%s %u s", gText->setupTimeout, (unsigned)timeoutSeconds);
 
   tft.fillScreen(TFT_BLACK);
   tft.setTextWrap(false);
-  drawCenteredLine("Wi-Fi Setup Mode", kWifiTitleY, 4, TFT_CYAN);
-  drawCenteredLine("1) Scan the code or join:", kWifiStep1Y, 2, TFT_LIGHTGREY, kWifiTextCenterX);
-  drawCenteredLine(ap, kWifiApNameY, 2, TFT_WHITE, kWifiTextCenterX);
-  drawCenteredLine("Password:", kWifiPasswordLabelY, 2, TFT_LIGHTGREY, kWifiTextCenterX);
-  drawCenteredLine(password, kWifiPasswordY, 4, TFT_YELLOW, kWifiTextCenterX);
-  drawCenteredLine("2) Open 192.168.4.1", kWifiStep2Y, 2, TFT_LIGHTGREY, kWifiTextCenterX);
-  drawCenteredLine("3) Choose settings, then save", kWifiStep3Y, 2, TFT_LIGHTGREY, kWifiTextCenterX);
-  drawCenteredLine(timeoutBuf, kWifiTimeoutY, 2, TFT_YELLOW);
+  drawText(gText->setupTitle, kScreenCenterX, kWifiTitleY, kTitleFontSize, TFT_CYAN, TextAnchor::Center);
+  auto drawStep = [](const char *text, int y, int size, uint16_t color) {
+    // Stay on the screen and clear of the QR code.
+    constexpr int kMaxWidth = 2 * (min(kWifiTextCenterX, kWifiQrX - kWifiTextCenterX) - 3);
+    drawText(text, kWifiTextCenterX, y, size, color, TextAnchor::Center, kMaxWidth);
+  };
+  drawStep(gText->setupScan, kWifiStep1Y, kTextFontSize, TFT_LIGHTGREY);
+  drawStep(ap, kWifiApNameY, kTextFontSize, TFT_WHITE);
+  drawStep(gText->setupPassword, kWifiPasswordLabelY, kTextFontSize, TFT_LIGHTGREY);
+  drawStep(password, kWifiPasswordY, kTitleFontSize, TFT_YELLOW);
+  drawStep(openText, kWifiStep2Y, kTextFontSize, TFT_LIGHTGREY);
+  drawStep(gText->setupSave, kWifiStep3Y, kTextFontSize, TFT_LIGHTGREY);
+  drawText(timeoutText, kScreenCenterX, kWifiTimeoutY, kTextFontSize, TFT_YELLOW, TextAnchor::Center);
 
   // The generated AP name and password contain no characters that need escaping here.
   char payload[96];
