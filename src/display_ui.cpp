@@ -11,6 +11,7 @@
 #include "NotoSans_Bold.h"
 #include "chart_axis.h"
 #include "display_ui.h"
+#include "price_state_utils.h"
 #include "time_utils.h"
 #include "logging_utils.h"
 
@@ -31,16 +32,19 @@ bool gOpenFontReady = false;
 #ifdef ILI9488_DRIVER
 // 4.0" ILI9488 — 480x320 landscape
 constexpr int kScreenCenterX = 240;
+constexpr int kPriceX = 6;
 constexpr int kPriceCenterY = 55;
 constexpr int kPriceFontSize = 100;
-constexpr int kCurrencyFontSize = 40;
+constexpr int kCurrencyFontSize = 34;
+constexpr int kLevelFontSize = 20;
+constexpr int kLevelHeight = 28;
+constexpr int kCheapestY = 40;
 constexpr int kChartX = 35;
 constexpr int kChartY = 125;
 constexpr int kChartW = 438;
 constexpr int kChartH = 185;
 constexpr int kClockLabelX = 474;
 constexpr int kClockFontSize = 34;
-constexpr int kErrorBannerY = 7;
 constexpr int kErrorTitleY = 93;
 constexpr int kErrorDetailY = 128;
 constexpr int kWifiTitleY = 28;
@@ -58,9 +62,15 @@ constexpr int kWifiQrBox = 205;
 #else
 // 2.8" ILI9341 — 320x240 landscape
 constexpr int kScreenCenterX = 160;
-constexpr int kPriceCenterY = 44;
-constexpr int kPriceFontSize = 86;
-constexpr int kCurrencyFontSize = 34;
+constexpr int kPriceX = 4;
+constexpr int kPriceCenterY = 47;
+// Leaves room for the level and the cheapest period to the right of the price.
+constexpr int kPriceFontSize = 62;
+constexpr int kCurrencyFontSize = 24;
+// Smooth text of this size is hard to read here, so keep the bitmap font.
+constexpr int kLevelFontSize = 0;
+constexpr int kLevelHeight = 20;
+constexpr int kCheapestY = 28;
 constexpr int kChartX = 30;
 constexpr int kChartY = 106;
 constexpr int kChartW = 286;
@@ -68,8 +78,6 @@ constexpr int kChartH = 126;
 constexpr int kClockLabelX = 316;
 // A larger clock would run into prices of 10 or more, so keep the bitmap fonts here.
 constexpr int kClockFontSize = 0;
-// At the very top, since the digits of the price start at y = 15.
-constexpr int kErrorBannerY = 0;
 constexpr int kErrorTitleY = 70;
 constexpr int kErrorDetailY = 96;
 constexpr int kWifiTitleY = 20;
@@ -86,7 +94,13 @@ constexpr int kWifiQrY = 48;
 constexpr int kWifiQrBox = 123;
 #endif
 
-constexpr int kPriceCurrencyGapPx = 8;
+// At the very top, since the price starts just below.
+constexpr int kErrorBannerY = 0;
+constexpr int kPriceGapPx = 10;
+constexpr int kLevelPaddingPx = 6;
+constexpr int kCheapestMinutes = 3 * 60;
+// Share of the color that is left in bars that have passed, out of 255.
+constexpr uint8_t kPastBarAlpha = 110;
 constexpr int kDayLabelY = kChartY - 20;
 constexpr int kAxisLabelX = kChartX - 8;
 constexpr uint16_t kCurrentBarColor = TFT_WHITE;
@@ -116,69 +130,6 @@ void hardResetController() {
   delay(150);
 #endif
 #endif
-}
-
-void drawPriceText(float priceValue, const char *currencyText, uint16_t color) {
-  char priceText[16];
-
-  formatPriceValue(priceValue, priceText, sizeof(priceText));
-
-  if (gOpenFontReady) {
-    ofr.setFontColor(color, TFT_BLACK);
-    ofr.setAlignment(Align::MiddleLeft);
-
-    ofr.setFontSize(kPriceFontSize);
-    const int priceWidth = (int)ofr.getTextWidth("%s", priceText);
-    const int priceHeight = (int)ofr.getTextHeight("%s", priceText);
-    ofr.setFontSize(kCurrencyFontSize);
-    const int currencyWidth = (int)ofr.getTextWidth("%s", currencyText);
-    const int currencyHeight = (int)ofr.getTextHeight("%s", currencyText);
-
-    const int totalWidth = priceWidth + kPriceCurrencyGapPx + currencyWidth;
-    const int startX = kScreenCenterX - (totalWidth / 2);
-    const int priceY = kPriceCenterY;
-    const int currencyY = kPriceCenterY + ((priceHeight - currencyHeight) / 2);
-
-    ofr.setFontSize(kPriceFontSize);
-    ofr.setCursor(startX, priceY);
-    ofr.printf("%s", priceText);
-
-    ofr.setFontSize(kCurrencyFontSize);
-    ofr.setCursor(startX + priceWidth + kPriceCurrencyGapPx, currencyY);
-    ofr.printf("%s", currencyText);
-    return;
-  }
-
-  // Fallback if smooth font is unavailable.
-  tft.setTextDatum(TL_DATUM);
-  tft.setTextColor(color, TFT_BLACK);
-
-  tft.setTextFont(4);
-  tft.setTextSize(3);
-
-  const int priceWidth = tft.textWidth(priceText);
-  const int priceHeight = tft.fontHeight();
-
-  tft.setTextFont(2);
-  tft.setTextSize(2);
-  const int currencyWidth = tft.textWidth(currencyText);
-  const int currencyHeight = tft.fontHeight();
-
-  const int totalWidth = priceWidth + kPriceCurrencyGapPx + currencyWidth;
-  const int startX = kScreenCenterX - (totalWidth / 2);
-  const int priceY = kPriceCenterY - (priceHeight / 2);
-  const int currencyY = priceY + (priceHeight - currencyHeight);
-
-  tft.setTextFont(4);
-  tft.setTextSize(3);
-  tft.drawString(priceText, startX, priceY);
-
-  tft.setTextFont(2);
-  tft.setTextSize(2);
-  tft.drawString(currencyText, startX + priceWidth + kPriceCurrencyGapPx, currencyY);
-
-  tft.setTextSize(1);
-  tft.setTextDatum(TL_DATUM);
 }
 
 struct ChartRange {
@@ -308,9 +259,9 @@ ChartRange computeChartRange(const PriceState &state) {
   if (state.count == 0)
     return range;
 
-  // Start from the average, so that its line fits when it is outside the day's prices.
-  range.minPrice = state.runningAverage;
-  range.maxPrice = state.runningAverage;
+  // Bars grow from zero, so that their heights compare. The average can be outside the day's prices.
+  range.minPrice = min(0.0f, state.runningAverage);
+  range.maxPrice = max(0.0f, state.runningAverage);
   for (size_t i = 0; i < state.count; ++i) {
     if (state.points[i].price < range.minPrice)
       range.minPrice = state.points[i].price;
@@ -326,6 +277,112 @@ ChartRange computeChartRange(const PriceState &state) {
 int priceToY(float price, const ChartRange &range, int xAxisY, int drawableH) {
   const float normalized = (price - range.minPrice) / range.span;
   return xAxisY - (int)(normalized * static_cast<float>(drawableH));
+}
+
+// Draws the current price in white, with the currency and the price level stacked to the right of it.
+// Returns the x coordinate where the block ends.
+int drawCurrentPrice(const PricePoint &point, const char *currency) {
+  static const char *const kLevelNames[] = {"VERY LOW", "LOW", "NORMAL", "HIGH", "VERY HIGH"};
+  char priceText[16];
+  formatPriceValue(point.price, priceText, sizeof(priceText));
+  const int currencyY = kPriceCenterY - kLevelHeight / 2 - 4;
+  const int levelY = kPriceCenterY + 6;
+
+  int infoX;
+  int right;
+  if (gOpenFontReady) {
+    ofr.setFontColor(TFT_WHITE, TFT_BLACK);
+    ofr.setAlignment(Align::MiddleLeft);
+    ofr.setFontSize(kPriceFontSize);
+    infoX = kPriceX + (int)ofr.getTextWidth("%s", priceText) + kPriceGapPx;
+    ofr.setCursor(kPriceX, kPriceCenterY);
+    ofr.printf("%s", priceText);
+    ofr.setFontColor(TFT_LIGHTGREY, TFT_BLACK);
+    ofr.setFontSize(kCurrencyFontSize);
+    right = infoX + (int)ofr.getTextWidth("%s", currency);
+    ofr.setCursor(infoX, currencyY);
+    ofr.printf("%s", currency);
+  } else {
+    // Fallback if smooth font is unavailable.
+    tft.setTextDatum(ML_DATUM);
+    tft.setTextColor(TFT_WHITE, TFT_BLACK);
+    tft.setTextFont(4);
+    tft.setTextSize(2);
+    infoX = kPriceX + tft.textWidth(priceText) + kPriceGapPx;
+    tft.drawString(priceText, kPriceX, kPriceCenterY);
+    tft.setTextSize(1);
+    tft.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
+    right = infoX + tft.textWidth(currency);
+    tft.drawString(currency, infoX, currencyY);
+    tft.setTextDatum(TL_DATUM);
+  }
+
+  const int rank = static_cast<int>(point.level);
+  if (rank < 0 || rank > 4)
+    return right;
+  const char *name = kLevelNames[rank];
+  const Rgb &rgb = kLevelColors[rank];
+  const uint16_t background = tft.color565(rgb.r, rgb.g, rgb.b);
+  // The dark red of HIGH needs white text, the other colors need black.
+  const uint16_t foreground = point.level == PriceLevel::Expensive ? TFT_WHITE : TFT_BLACK;
+  const bool smooth = kLevelFontSize > 0 && gOpenFontReady;
+  int textWidth;
+  if (smooth) {
+    ofr.setFontSize(kLevelFontSize);
+    textWidth = (int)ofr.getTextWidth("%s", name);
+  } else {
+    tft.setTextFont(2);
+    textWidth = tft.textWidth(name);
+  }
+  const int width = textWidth + 2 * kLevelPaddingPx;
+  tft.fillRoundRect(infoX, levelY, width, kLevelHeight, 4, background);
+  if (smooth) {
+    ofr.setFontColor(foreground, background);
+    ofr.setCursor(infoX + kLevelPaddingPx, levelY + kLevelHeight / 2);
+    ofr.printf("%s", name);
+  } else {
+    tft.setTextColor(foreground, background);
+    tft.setTextDatum(ML_DATUM);
+    tft.drawString(name, infoX + kLevelPaddingPx, levelY + kLevelHeight / 2);
+    tft.setTextDatum(TL_DATUM);
+  }
+  return max(right, infoX + width);
+}
+
+// Shows when the cheapest remaining period starts, and its average price, below the clock.
+void drawCheapestPeriod(const PriceState &state, int leftLimit) {
+  float average = 0;
+  const int start = findCheapestPeriod(state, state.currentIndex, kCheapestMinutes, average);
+  if (start < 0)
+    return;
+  struct tm startLocal, nowLocal;
+  if (!localtime_r(&state.points[start].startsAt, &startLocal) ||
+      !localtime_r(&state.points[state.currentIndex].startsAt, &nowLocal))
+    return;
+
+  char title[16];
+  snprintf(title, sizeof(title), "Cheapest %d h", kCheapestMinutes / 60);
+  char startText[6] = "now";
+  if (start != state.currentIndex)
+    strftime(startText, sizeof(startText), "%H:%M", &startLocal);
+  char priceText[16];
+  formatPriceValue(average, priceText, sizeof(priceText));
+  char detail[32];
+  snprintf(detail, sizeof(detail), "%s %s", startLocal.tm_yday == nowLocal.tm_yday ? "today" : "tomorrow",
+           priceText);
+
+  tft.setTextFont(2);
+  // A price of 10 or more can leave too little room.
+  if (kClockLabelX - max(tft.textWidth(title), tft.textWidth(detail)) < leftLimit + 4)
+    return;
+  tft.setTextDatum(TR_DATUM);
+  tft.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
+  tft.drawString(title, kClockLabelX, kCheapestY);
+  tft.drawString(detail, kClockLabelX, kCheapestY + 42);
+  tft.setTextColor(TFT_WHITE, TFT_BLACK);
+  tft.setTextFont(4);
+  tft.drawString(startText, kClockLabelX, kCheapestY + 16);
+  tft.setTextDatum(TL_DATUM);
 }
 
 void drawErrorScreen(const char *title, const char *detail) {
@@ -417,9 +474,14 @@ void drawYAxis(const ChartRange &range, int xAxisY, int drawableH) {
 
   tft.drawFastHLine(kChartX - 8, yBottom, 8, TFT_DARKGREY);
   tft.drawFastHLine(kChartX - 8, yTop, 8, TFT_DARKGREY);
-  const int endDecimals = max(1, axis.decimals);
-  drawLabel(range.minPrice, endDecimals, kChartX - 3, yBottom);
-  drawLabel(range.maxPrice, endDecimals, kChartX - 3, yTop);
+  auto endDecimals = [&axis](float value) {
+    if (value == 0)
+      return 0;
+    // One decimal would turn a small negative price into -0.0.
+    return fabsf(value) < 0.1f ? 2 : max(1, axis.decimals);
+  };
+  drawLabel(range.minPrice, endDecimals(range.minPrice), kChartX - 3, yBottom);
+  drawLabel(range.maxPrice, endDecimals(range.maxPrice), kChartX - 3, yTop);
   tft.setTextDatum(TL_DATUM);
 }
 
@@ -428,6 +490,13 @@ void drawRunningAverage(const PriceState &state, const ChartRange &range, int xA
   for (int x = kChartX; x < (kChartX + kChartW); x += 6) {
     tft.drawFastHLine(x, yAvg, 3, kAverageLineColor);
   }
+}
+
+// Draws a bar from zero, upwards for positive prices and downwards for negative ones.
+void drawBar(int x, int w, float price, const ChartRange &range, int xAxisY, int drawableH, uint16_t color) {
+  const int y = priceToY(price, range, xAxisY, drawableH);
+  const int yZero = priceToY(0, range, xAxisY, drawableH);
+  tft.fillRect(x, min(y, yZero), w, abs(yZero - y) + 1, color);
 }
 
 void drawBars(const PriceState &state, const ChartRange &range, const LevelBand bands[5], int xAxisY,
@@ -440,12 +509,10 @@ void drawBars(const PriceState &state, const ChartRange &range, const LevelBand 
     const int x1 = kChartX + ((((int)i + 1) * kChartW) / pointCount);
     const int x = x0;
     const int w = max(1, x1 - x0);
-    const int y = priceToY(p.price, range, xAxisY, drawableH);
-    const int h = xAxisY - y + 1;
-
-    if (h > 0) {
-      tft.fillRect(x, y, w, h, barGradientColor(p, bands, range));
-    }
+    uint16_t color = barGradientColor(p, bands, range);
+    if ((int)i < state.currentIndex)
+      color = tft.alphaBlend(kPastBarAlpha, color, TFT_BLACK);
+    drawBar(x, w, p.price, range, xAxisY, drawableH, color);
 
     struct tm local;
     if (!localtime_r(&p.startsAt, &local) || local.tm_yday == lastDay)
@@ -468,8 +535,7 @@ void drawBars(const PriceState &state, const ChartRange &range, const LevelBand 
   const int slotW = kChartX + (((current + 1) * kChartW) / pointCount) - x0;
   const int w = max(kCurrentBarMinWidth, slotW);
   const int x = constrain(x0 - (w - slotW) / 2, kChartX, kChartX + kChartW - w);
-  const int y = priceToY(state.points[current].price, range, xAxisY, drawableH);
-  tft.fillRect(x, y, w, xAxisY - y + 1, kCurrentBarColor);
+  drawBar(x, w, state.points[current].price, range, xAxisY, drawableH, kCurrentBarColor);
 }
 
 void drawXAxisTicks(const PriceState &state) {
@@ -592,15 +658,15 @@ void displayDrawPrices(const PriceState &state, const char *currency, bool onlin
   computeLevelBands(state, bands);
 
   if (state.currentIndex >= 0 && state.currentIndex < static_cast<int>(state.count)) {
-    const auto &current = state.points[state.currentIndex];
-    drawPriceText(current.price, currency, barGradientColor(current, bands, range));
+    const int priceRight = drawCurrentPrice(state.points[state.currentIndex], currency);
+    drawCheapestPeriod(state, priceRight);
   } else {
     drawCenteredLine("No current price", kPriceCenterY, 4, TFT_LIGHTGREY);
   }
   tft.setTextDatum(TL_DATUM);
 
   tft.drawRect(kChartX - 1, kChartY - 1, kChartW + 2, kChartH + 2, TFT_DARKGREY);
-  tft.drawFastHLine(kChartX, xAxisY, kChartW, TFT_DARKGREY);
+  tft.drawFastHLine(kChartX, priceToY(0, range, xAxisY, drawableH), kChartW, TFT_DARKGREY);
   drawYAxis(range, xAxisY, drawableH);
   drawBars(state, range, bands, xAxisY, drawableH);
   drawXAxisTicks(state);

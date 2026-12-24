@@ -69,6 +69,31 @@ void test_repeated_hour() {
   }
 }
 
+void test_cheapest_period_for_every_resolution() {
+  for (int minutes : {15, 30, 60}) {
+    const int perHour = 60 / minutes;
+    auto s = series(local(1, 2), 48, minutes);
+    for (size_t i = 0; i < s.count; ++i)
+      s.points[i].price = 1;
+    // Cheap hours that have passed must not count.
+    for (int i = 0; i < 3 * perHour; ++i)
+      s.points[2 * perHour + i].price = -1;
+    // At 15 and 30 minutes the period starts between two full hours.
+    const int expected = 26 * perHour + perHour / 2;
+    for (int i = 0; i < 3 * perHour; ++i)
+      s.points[expected + i].price = 0.5f;
+    float average = 0;
+    TEST_ASSERT_EQUAL_INT(expected, findCheapestPeriod(s, 10 * perHour, 180, average));
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.5f, average);
+
+    // The period can start now, and it must fit before the prices end.
+    const int last = static_cast<int>(s.count) - 3 * perHour;
+    TEST_ASSERT_EQUAL_INT(last, findCheapestPeriod(s, last, 180, average));
+    TEST_ASSERT_EQUAL_INT(-1, findCheapestPeriod(s, last + 1, 180, average));
+    TEST_ASSERT_EQUAL_INT(-1, findCheapestPeriod(s, -1, 180, average));
+  }
+}
+
 void test_dst_delivery_and_schedule() {
   for (int month : {3, 10}) {
     const int day = month == 3 ? 29 : 25;
@@ -328,6 +353,7 @@ int main() {
   UNITY_BEGIN();
   RUN_TEST(test_midnight_and_unsynced_clock);
   RUN_TEST(test_repeated_hour);
+  RUN_TEST(test_cheapest_period_for_every_resolution);
   RUN_TEST(test_dst_delivery_and_schedule);
   RUN_TEST(test_coverage_ignores_expired_intervals);
   RUN_TEST(test_previous_day_stays_until_tomorrow_arrives);

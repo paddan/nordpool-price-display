@@ -22,6 +22,26 @@ int findPricePointIndex(const PriceState &state, time_t now) {
   return index < state.count ? static_cast<int>(index) : -1;
 }
 
+int findCheapestPeriod(const PriceState &state, int from, int minutes, float &averagePrice) {
+  if (from < 0 || !validResolution(state.resolutionMinutes))
+    return -1;
+  const int length = minutes / state.resolutionMinutes;
+  if (length < 1)
+    return -1;
+  int best = -1;
+  for (int start = from; start + length <= static_cast<int>(state.count); ++start) {
+    float sum = 0;
+    for (int i = 0; i < length; ++i)
+      sum += state.points[start + i].price;
+    const float average = sum / length;
+    if (best < 0 || average < averagePrice) {
+      best = start;
+      averagePrice = average;
+    }
+  }
+  return best;
+}
+
 bool coversInterval(const PriceState &state, time_t start, time_t end) {
   return start < end && state.count && state.points[0].startsAt <= start && coverageEnd(state) >= end;
 }
